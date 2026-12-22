@@ -4,7 +4,7 @@
 
 ## Những gì đã có
 
-- Sau khi đăng nhập, màn hình tổng quan hiển thị các ô chức năng và số lượng theo quyền tài khoản. Chọn ô để mở danh sách, chọn từng dòng để xem hoặc sửa chi tiết; dùng nút “Về tổng quan” để chuyển danh mục. Nhập/xuất và thêm mới nằm trong các mục có thể mở rộng.
+- Sau khi đăng nhập, menu chức năng nằm bên trái trên máy tính và chuyển thành thanh cuộn ngang trên điện thoại. Trang Bản đồ số hiển thị bản đồ rộng, số cơ sở xanh/vàng/đỏ và địa chỉ/thiết bị cần khắc phục; chọn địa chỉ để mở chi tiết cơ sở.
 - Quản trị viên có mục Quản lý tài khoản để duyệt, phân quyền và khóa/mở quyền truy cập dữ liệu, cùng danh bạ số điện thoại chủ cơ sở để xem, gọi hoặc sửa thông tin. Khóa quyền không thu hồi ngay phiên đăng nhập hoặc xóa dữ liệu đã hiển thị trên thiết bị.
 - Chức năng xóa cơ sở chỉ hoạt động sau khi áp dụng `facility-delete.sql`. Quản trị viên chỉ xóa được cơ sở không còn tài khoản, mục hồ sơ/thiết bị/nhân viên/đội PCCC, kiểm tra hoặc sự cố liên quan; dữ liệu liên quan không tự động bị xóa.
 - Đăng nhập và đăng ký qua Supabase Auth; tài khoản mới ở trạng thái chờ duyệt.
@@ -14,7 +14,7 @@
 - Quản trị viên có thể nhập/xuất danh sách cơ sở và từng danh mục thiết bị/hồ sơ/nhân viên/đội PCCC bằng CSV UTF-8 hoặc XLSX. Nhập tối đa 500 dòng/tệp, 20 cột và 1 MB; tên và địa chỉ cơ sở là bắt buộc, trường còn lại có thể để trống. Nhập chỉ thêm mới, không cập nhật hoặc xóa dữ liệu đang có. Khi nhập Excel, cột số điện thoại phải được định dạng văn bản để giữ số 0 đầu.
 - Đang phát triển danh sách trụ nước cho quản trị viên: thêm, sửa, xóa, nhập/xuất CSV và ghi nhận tình trạng chưa xác minh/còn hoạt động/không hoạt động. Bản đồ tra cứu địa chỉ trụ nước qua Geoapify; tọa độ gần đúng và cần xác minh.
 - Đang phát triển danh sách điểm chữa cháy công cộng, thiết bị của từng điểm, tổ liên gia và cảnh sát khu vực cho quản trị viên; có nhập/xuất CSV hoặc XLSX riêng từng loại. Thiết bị nhập bằng địa chỉ của một điểm đã có và địa chỉ đó phải duy nhất.
-- Đang phát triển phân loại cơ sở xanh/vàng/đỏ trên bản đồ dựa trên đánh giá quản trị viên nhập, không tự động xác định mức an toàn. Cơ sở chưa được đánh giá có dấu xám.
+- Phân loại bản đồ và thống kê được tính từ danh mục thiết bị PCCC đã nhập: đỏ khi có thiết bị quá hạn hoặc đánh giá quản trị là mất an toàn; vàng khi thiết bị hết hạn trong 30 ngày hoặc đánh giá quản trị là cảnh báo; xanh khi không ghi nhận thiết bị quá hạn. Hồ sơ không phải thiết bị không ảnh hưởng hạn thiết bị. Thiếu/sai dữ liệu có thể làm phân loại không chính xác; cần xác minh thực tế. Cán bộ kiểm tra không có quyền xem danh mục thiết bị nên bản đồ của vai trò này hiển thị xám.
 - Đang phát triển xuất tổng hợp thông tin cơ sở thành Word; tài liệu này không phải biên bản kiểm tra chính thức. Cán bộ kiểm tra có thể tải ảnh JPEG/PNG biên bản lên kho riêng tư; quản trị viên và cán bộ tạo lịch có thể tải ảnh tương ứng.
 - Bản phát triển hiển thị cơ sở được phép trên OpenStreetMap qua Geoapify. Địa chỉ được gửi tới Geoapify khi tra cứu trong biểu mẫu hoặc mở bản đồ để tính tọa độ tạm thời. Tọa độ gần đúng và phải xác minh thực địa; nếu không tìm được, cơ sở vẫn được lưu và quản trị viên có thể sửa địa chỉ. Tọa độ không được lưu lâu dài và không được dùng để điều động.
 

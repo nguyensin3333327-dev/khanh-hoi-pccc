@@ -12,32 +12,22 @@ const icons = {
   approvals: '<path d="M12 3 4 6v5c0 5 3.4 8.3 8 10 4.6-1.7 8-5 8-10V6zm-3 9 2 2 4-4"/>'
 };
 
-export function dashboardCards(role, counts) {
-  const cards = [
-    { id: "map", label: "Bản đồ số", detail: "Xem vị trí cơ sở và trụ nước" },
-    { id: "facilities", label: "Cơ sở", count: counts.facilities, unit: "cơ sở" }
+export function dashboardNavigation(role) {
+  const entries = [
+    { id: "overview", label: "Bản đồ số", icon: "map" },
+    { id: "facilities", label: "Cơ sở", icon: "facilities" },
+    { id: "incidents", label: "Sự cố", icon: "incidents" }
   ];
-  if (role === "admin") cards.push(
-    { id: "contacts", label: "Số điện thoại chủ cơ sở", count: counts.contacts, unit: "cơ sở có số" },
-    { id: "hydrants", label: "Trụ nước", count: counts.hydrants, unit: "trụ nước" },
-    { id: "points", label: "Điểm chữa cháy", count: counts.points, unit: "điểm" },
-    { id: "equipment", label: "Thiết bị công cộng", count: counts.equipment, unit: "mục thiết bị" },
-    { id: "team", label: "Tổ liên gia PCCC", count: counts.team, unit: "thành viên" },
-    { id: "officers", label: "Cảnh sát khu vực", count: counts.officers, unit: "cán bộ" }
+  if (role === "admin") entries.push(
+    { id: "contacts", label: "Số điện thoại chủ cơ sở", icon: "contacts" },
+    { id: "hydrants", label: "Trụ nước", icon: "hydrants" },
+    { id: "points", label: "Điểm chữa cháy", icon: "points" },
+    { id: "equipment", label: "Thiết bị công cộng", icon: "equipment" },
+    { id: "team", label: "Tổ liên gia PCCC", icon: "team" },
+    { id: "officers", label: "Cảnh sát khu vực", icon: "officers" },
+    { id: "approvals", label: "Quản lý tài khoản", icon: "approvals" }
   );
-  cards.push({ id: "incidents", label: "Sự cố", count: counts.reports, unit: "ghi nhận" });
-  if (role !== "owner") cards.push({ id: "inspections", label: "Kiểm tra PCCC", count: counts.inspections, unit: "lịch kiểm tra" });
-  if (role === "admin") cards.push({ id: "approvals", label: "Quản lý tài khoản", count: counts.profiles, unit: "tài khoản khác" });
-  return cards;
-}
-
-export function dashboardCard(card) {
-  const subtitle = card.count === undefined
-    ? card.detail
-    : `<strong class="dashboard-count">${card.count}</strong><span>${card.unit}</span>`;
-  return `<button type="button" class="dashboard-card" data-open-page="${card.id}" aria-controls="page-${card.id}">
-    <span class="dashboard-icon icon-${card.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[card.id]}</svg></span>
-    <span class="dashboard-card-content"><span class="dashboard-card-title">${card.label}</span><span class="dashboard-card-subtitle">${subtitle}</span></span>
-    <span class="dashboard-arrow" aria-hidden="true">›</span>
-  </button>`;
+  if (role !== "owner") entries.push({ id: "inspections", label: "Kiểm tra PCCC", icon: "inspections" });
+  return entries.map(({ id, label, icon }) => `<button type="button" class="sidebar-link" data-open-page="${id}" aria-controls="page-${id}" aria-current="${id === "overview" ? "page" : "false"}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[icon]}</svg><span>${label}</span></button>`).join("");
 }

@@ -1,11 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import { clearFacilityMap, lookupAddress, resizeFacilityMap, showFacilityMap } from "./map.js";
-import { dashboardCard, dashboardCards } from "./dashboard.js";
+import { dashboardNavigation } from "./dashboard.js";
 import { encodeCsv } from "./csv.js";
 import { parseFacilityCsv, parseRecordCsv } from "./csv-import.js";
 import { hydrantsCsvRows, hydrantsPanel, parseHydrantsCsv } from "./hydrants.js";
 import { communityTypes, communityPanel, communityCsv, communityFormFields, parseCommunityCsv } from "./community.js";
-import { facilitySafety, safetyOptions } from "./safety.js";
+import { facilityExpirySafety, safetyOptions } from "./safety.js";
 import { calculateExpiry } from "./records.js";
 import { facilityDocumentBlob, readSpreadsheet, spreadsheetBlob } from "./office.js";
 
@@ -43,6 +43,7 @@ function checked(result) {
 }
 function showLogin() {
   clearFacilityMap();
+  document.body.classList.remove("has-dashboard");
   activePage = "overview";
   mapStarted = false;
   profile = null;
@@ -66,10 +67,34 @@ function reportPanel() {
 }
 function mapPanel() {
   return `<section class="panel" id="map-panel"><h2>Bản đồ số</h2>
-    <p>Địa chỉ được gửi tới Geoapify để tìm vị trí khi mở bản đồ. Xanh lá/vàng/đỏ: mức an toàn do quản trị viên nhập; xám: chưa có thông tin đánh giá; xanh dương: trụ nước. Vị trí cần được xác minh thực địa; không dùng để điều động.</p>
+    <div class="map-legend" aria-label="Chú giải bản đồ"><span><i class="legend-dot status-safe"></i>An toàn theo dữ liệu</span><span><i class="legend-dot status-warning"></i>Hết hạn trong 30 ngày / cảnh báo</span><span><i class="legend-dot status-unsafe"></i>Quá hạn / mất an toàn</span><span><i class="legend-dot status-unknown"></i>Chưa đủ dữ liệu/quyền xem</span><span><i class="legend-dot status-hydrant"></i>Trụ nước</span></div>
+    <p>Màu được tính từ danh mục thiết bị và đánh giá quản trị viên đã nhập; dữ liệu thiếu hoặc chưa cập nhật có thể làm kết quả không chính xác. Địa chỉ được gửi tới Geoapify để tìm vị trí. Tọa độ gần đúng, cần xác minh thực địa; không dùng để điều động.</p>
     <div id="facility-map" class="facility-map" aria-label="Bản đồ cơ sở"></div>
     <div id="map-status" role="status" aria-live="polite">Đang tải bản đồ...</div>
     <div id="map-locations"></div></section>`;
+}
+function safetyOverviewPanel() {
+  if (profile.role === "officer") {
+    return `<section class="panel safety-overview"><h2>Tình trạng an toàn PCCC</h2><p>Vai trò Cán bộ kiểm tra không có quyền xem danh mục thiết bị của cơ sở; màu và hạn thiết bị không thể tính đầy đủ ở màn hình này.</p></section>`;
+  }
+  const groups = { safe: [], warning: [], unsafe: [] };
+  for (const facility of facilities) groups[facilityExpirySafety(facility, records).status].push(facility);
+  const descriptions = {
+    safe: "Không ghi nhận thiết bị quá hạn trong dữ liệu đã nhập.",
+    warning: "Thiết bị hết hạn trong 30 ngày hoặc có cảnh báo quản trị.",
+    unsafe: "Thiết bị quá hạn hoặc có đánh giá mất an toàn."
+  };
+  return `<section class="safety-overview"><div class="safety-overview-heading"><div><h2>Tình trạng an toàn PCCC</h2><p>Dựa trên danh mục thiết bị đã nhập và đánh giá quản trị viên. Cần xác minh thực tế.</p></div></div>
+    <div class="safety-summary-grid">${["safe", "warning", "unsafe"].map((status) => {
+      const entries = groups[status];
+      return `<article class="safety-summary status-${status}"><header><span class="safety-symbol" aria-hidden="true">${status === "safe" ? "✓" : status === "warning" ? "!" : "×"}</span><div><h3>${status === "safe" ? "An toàn PCCC" : status === "warning" ? "Nguy cơ mất an toàn" : "Mất an toàn PCCC"}</h3><span>${esc(descriptions[status])}</span></div><strong class="safety-count">${entries.length}</strong></header>
+        <div class="safety-summary-list">${entries.length ? entries.map((facility) => {
+          const assessment = facilityExpirySafety(facility, records);
+          const devices = status === "safe" ? [] : status === "unsafe" ? assessment.expiredDevices : assessment.expiringDevices;
+          const manualOnly = status !== "safe" && !devices.length;
+          return `<div class="safety-facility"><button type="button" class="safety-facility-link" data-jump-facility="${esc(facility.id)}"><strong>${esc(facility.name)}</strong><span>${esc(facility.address)}</span></button>${devices.map((device) => `<small>${esc(device.name)}${device.quantity != null ? ` · SL ${esc(device.quantity)}` : ""} · ${device.daysRemaining < 0 ? `Quá hạn ${Math.abs(device.daysRemaining)} ngày (${esc(device.expires_on)})` : `Còn ${device.daysRemaining} ngày (${esc(device.expires_on)})`}</small>`).join("")}${assessment.undatedDevices.length ? `<small class="safety-undated">Chưa nhập ngày hết hạn: ${assessment.undatedDevices.map((device) => esc(device.name)).join(", ")}</small>` : ""}${manualOnly ? `<small>Đánh giá cần khắc phục: ${esc(assessment.label)} · Kiểm tra danh mục thiết bị và xác minh thực địa.</small>` : ""}</div>`;
+        }).join("") : `<p class="safety-empty">Chưa có cơ sở trong nhóm này.</p>`}</div></article>`;
+    }).join("")}</div></section>`;
 }
 function coordinateFields() {
   return `<label>Vĩ độ (tự động)<input data-latitude readonly></label>
@@ -100,7 +125,7 @@ function facilitiesPanel() {
     ${profile.role === "admin" ? `<details class="action-details" data-remember="facility-add"><summary>+ Thêm cơ sở</summary><form data-form="facility" class="form-grid">
     <label>Tên cơ sở<input name="name" maxlength="200" required></label><label>Loại hình<input name="facility_type" maxlength="200"></label><label>Chủ cơ sở<input name="owner_name" maxlength="200"></label><label>Số điện thoại<input name="phone" type="tel" maxlength="40"></label><label class="full">Địa chỉ<input name="address" data-coordinate-address maxlength="500" required></label>${coordinateFields()}<button>Thêm cơ sở</button></form></details>
     <details class="action-details" data-remember="facility-transfer"><summary>Nhập / xuất danh sách</summary>${csvActions()}</details>` : ""}
-    <div class="item-list">${facilities.length ? facilities.map((item) => `<details class="item-details" data-remember="facility-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(item.name)}</strong><small>${esc(item.address)}${profile.role === "admin" ? ` · ${esc(facilitySafety(item).label)}` : ""}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
+    <div class="item-list">${facilities.length ? facilities.map((item) => `<details class="item-details" data-remember="facility-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(item.name)}</strong><small>${esc(item.address)}${profile.role === "admin" ? ` · ${esc(facilityExpirySafety(item, records).label)}` : ""}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
     ${profile.role === "admin" ? `<details class="action-details" data-remember="facility-edit-${esc(item.id)}"><summary>Đánh giá an toàn và sửa địa chỉ</summary>
       <form data-form="facility-safety" data-id="${esc(item.id)}" class="form-grid"><label>Đánh giá an toàn<select name="safety_status">${safetyOptions(item.safety_status || "unknown")}</select></label><label>Ngày đánh giá<input name="safety_assessed_on" type="date" value="${esc(item.safety_assessed_on || "")}"></label><button>Lưu đánh giá</button></form>
       <form data-form="facility-address" data-id="${esc(item.id)}" class="form-grid"><label>Địa chỉ<input name="address" data-coordinate-address maxlength="500" required value="${esc(item.address)}"></label>${coordinateFields()}<button>Lưu địa chỉ</button></form><p>Sau khi lưu, bản đồ sẽ tìm lại vị trí từ địa chỉ mới.</p></details>` : ""}
@@ -163,6 +188,7 @@ function render() {
   clearFacilityMap();
   mapStarted = false;
   document.body.classList.remove("is-guest");
+  document.body.classList.add("has-dashboard");
   document.getElementById("login").hidden = true;
   document.getElementById("logout").hidden = false;
   dashboard.hidden = false;
@@ -170,16 +196,12 @@ function render() {
     dashboard.innerHTML = `<section class="panel"><h1>Tài khoản đang chờ duyệt</h1><p>Liên hệ quản trị viên. Chưa có quyền truy cập dữ liệu.</p></section>`;
     return;
   }
-  const cards = dashboardCards(profile.role, {
-    facilities: facilities.length, contacts: facilities.filter((item) => String(item.phone || "").trim()).length, hydrants: hydrants.length, points: community.points.length,
-    equipment: community.equipment.length, team: community.team.length, officers: community.officers.length,
-    reports: reports.length, inspections: inspections.length,
-    profiles: profiles.filter((item) => item.user_id !== profile.user_id).length
-  });
-  dashboard.innerHTML = `<section class="dashboard-welcome"><div><span class="dashboard-eyebrow">KHÁNH HỘI · PCCC</span><h1>Xin chào, ${esc(profile.full_name || profile.email)}</h1><p>${esc(roleNames[profile.role])} · Chọn chức năng để xem chi tiết</p></div></section>
-    <div data-page="overview" id="page-overview"><div class="section-heading"><div><h2>Danh mục quản lý</h2><p>Thông tin được hiển thị theo quyền tài khoản.</p></div></div><div class="dashboard-grid">${cards.map(dashboardCard).join("")}</div></div>
+  dashboard.innerHTML = `<div class="app-shell"><aside class="app-sidebar"><div class="sidebar-brand"><img src="cong-an-hieu.webp" alt=""><span>KHÁNH HỘI<br><strong>QUẢN LÝ PCCC</strong></span></div>
+    <div class="sidebar-user"><strong>${esc(profile.full_name || roleNames[profile.role])}</strong><span>Chức vụ: ${esc(roleNames[profile.role])}</span></div>
+    <nav class="sidebar-nav" aria-label="Menu chính">${dashboardNavigation(profile.role)}</nav></aside>
+    <div class="app-workspace"><header class="dashboard-welcome"><div><span class="dashboard-eyebrow">KHÁNH HỘI · PCCC</span><h1>Xin chào, ${esc(profile.full_name || roleNames[profile.role])}</h1><p>Chức vụ đang thao tác: ${esc(roleNames[profile.role])}</p></div></header>
     <div class="detail-navigation" hidden><button type="button" class="back-button" data-open-page="overview">← Về tổng quan</button></div>
-    <div data-page="map" id="page-map" hidden>${mapPanel()}</div>
+    <div data-page="overview" id="page-overview">${safetyOverviewPanel()}${mapPanel()}</div>
     <div data-page="facilities" id="page-facilities" hidden>${facilitiesPanel()}</div>
     <div data-page="incidents" id="page-incidents" hidden>${reportPanel()}</div>
     ${profile.role === "admin" ? `<div data-page="contacts" id="page-contacts" hidden>${contactsPanel()}</div>
@@ -187,6 +209,7 @@ function render() {
       ${Object.keys(communityTypes).map((type) => `<div data-page="${type}" id="page-${type}" hidden>${communityPanel(type, community[type], community.points, esc, telephone)}</div>`).join("")}
       <div data-page="approvals" id="page-approvals" hidden>${approvalsPanel()}</div>` : ""}
     ${profile.role !== "owner" ? `<div data-page="inspections" id="page-inspections" hidden>${inspectionsPanel()}</div>` : ""}`;
+  dashboard.innerHTML += `</div></div>`;
   dashboard.querySelectorAll("details[data-remember]").forEach((detail) => { detail.open = openDetails.has(detail.dataset.remember); });
   showPage(activePage);
 }
@@ -197,14 +220,17 @@ function showPage(page, focus = false) {
   activePage = page;
   for (const entry of pages) entry.hidden = entry.dataset.page !== page;
   dashboard.querySelector(".detail-navigation").hidden = page === "overview";
-  if (page === "map") {
+  dashboard.querySelectorAll(".sidebar-link").forEach((link) => {
+    link.setAttribute("aria-current", link.dataset.openPage === page ? "page" : "false");
+  });
+  if (page === "overview") {
     if (!mapStarted) {
       mapStarted = true;
       void showFacilityMap(facilities, {
         map: document.getElementById("facility-map"),
         status: document.getElementById("map-status"),
         locations: document.getElementById("map-locations")
-      }, records, hydrants);
+      }, records, hydrants, profile.role !== "officer");
     } else {
       requestAnimationFrame(resizeFacilityMap);
     }
@@ -428,6 +454,18 @@ document.getElementById("dashboard").addEventListener("click", async (event) => 
   const navigation = event.target.closest("[data-open-page]");
   if (navigation) {
     showPage(navigation.dataset.openPage, true);
+    return;
+  }
+  const facilityJump = event.target.closest("[data-jump-facility]");
+  if (facilityJump) {
+    showPage("facilities", true);
+    const facilityDetail = [...document.querySelectorAll("#page-facilities [data-remember]")].find((item) => item.dataset.remember === `facility-${facilityJump.dataset.jumpFacility}`);
+    if (facilityDetail) {
+      facilityDetail.open = true;
+      const deviceDetails = [...facilityDetail.querySelectorAll("[data-remember]")].find((item) => item.dataset.remember === `record-${facilityJump.dataset.jumpFacility}-device`);
+      if (deviceDetails) deviceDetails.open = true;
+      facilityDetail.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     return;
   }
   const facilityDelete = event.target.closest("[data-delete-facility]");

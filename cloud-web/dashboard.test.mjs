@@ -1,24 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dashboardCard, dashboardCards } from "./dashboard.js";
+import { dashboardNavigation } from "./dashboard.js";
 import { communityPanel } from "./community.js";
 import { hydrantsPanel } from "./hydrants.js";
 
-const counts = { facilities: 2, contacts: 1, hydrants: 3, points: 4, equipment: 5, team: 6, officers: 7, reports: 8, inspections: 9, profiles: 10 };
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-test("dashboard counts use loaded data and respect role-specific sections", () => {
-  const admin = dashboardCards("admin", counts);
-  assert.equal(admin.find((card) => card.id === "hydrants").count, 3);
-  assert.equal(admin.find((card) => card.id === "contacts").count, 1);
-  assert.equal(admin.find((card) => card.id === "approvals").label, "Quản lý tài khoản");
-  assert.equal(admin.find((card) => card.id === "team").count, 6);
-  assert.equal(admin.find((card) => card.id === "approvals").count, 10);
-  assert.match(dashboardCard(admin.find((card) => card.id === "hydrants")), /3<\/strong>/);
-  const owner = dashboardCards("owner", counts).map((card) => card.id);
-  assert.deepEqual(owner, ["map", "facilities", "incidents"]);
-  const officer = dashboardCards("officer", counts).map((card) => card.id);
-  assert.deepEqual(officer, ["map", "facilities", "incidents", "inspections"]);
+test("sidebar menu respects role-specific access", () => {
+  const adminMenu = dashboardNavigation("admin");
+  assert.match(adminMenu, /data-open-page="overview"/);
+  assert.match(adminMenu, /data-open-page="approvals"/);
+  assert.match(adminMenu, /Quản lý tài khoản/);
+  assert.match(adminMenu, /Số điện thoại chủ cơ sở/);
+  assert.match(dashboardNavigation("owner"), /data-open-page="incidents"/);
+  assert.doesNotMatch(dashboardNavigation("owner"), /data-open-page="approvals"|data-open-page="contacts"/);
+  assert.match(dashboardNavigation("officer"), /data-open-page="inspections"/);
 });
 
 test("hydrant and community entries are initially collapsed and safely display their summaries", () => {

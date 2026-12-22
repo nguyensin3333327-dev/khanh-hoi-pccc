@@ -1,6 +1,6 @@
 import L from "leaflet";
 import { geocodeAddress } from "./geocode.js";
-import { facilitySafety, safetyStatuses } from "./safety.js";
+import { facilityExpirySafety, safetyStatuses } from "./safety.js";
 
 const apiKey = __GEOAPIFY_BROWSER_KEY__;
 const cache = new Map();
@@ -30,7 +30,7 @@ export function resizeFacilityMap() {
   if (activeMap) activeMap.invalidateSize();
 }
 
-export async function showFacilityMap(facilities, elements, records = [], hydrants = []) {
+export async function showFacilityMap(facilities, elements, records = [], hydrants = [], canAssessEquipment = true) {
   const { map: mapElement, status, locations } = elements;
   if (!mapElement || !status || !locations) return;
   try {
@@ -59,8 +59,7 @@ export async function showFacilityMap(facilities, elements, records = [], hydran
     let unresolved = 0;
     const counts = { ...Object.fromEntries(Object.keys(safetyStatuses).map((key) => [key, 0])), unavailable: 0 };
     for (const facility of facilities) {
-      if (!Object.prototype.hasOwnProperty.call(facility, "safety_status")) counts.unavailable++;
-      else counts[Object.prototype.hasOwnProperty.call(safetyStatuses, facility.safety_status) ? facility.safety_status : "unknown"]++;
+      counts[canAssessEquipment ? facilityExpirySafety(facility, records).status : "unknown"]++;
     }
     locations.replaceChildren();
     for (const { kind, item } of entries) {
@@ -94,19 +93,32 @@ export async function showFacilityMap(facilities, elements, records = [], hydran
           description.textContent = `Chủ cơ sở: ${item.owner_name || "Chưa có"} · Loại hình: ${item.facility_type || "Chưa có"}`;
           content.append(description);
         }
+        const safety = kind === "facility" && canAssessEquipment ? facilityExpirySafety(item, records) : null;
         if (kind === "facility") {
           const assessment = document.createElement("p");
-          assessment.textContent = Object.prototype.hasOwnProperty.call(item, "safety_status")
-            ? `Đánh giá: ${facilitySafety(item).label}${item.safety_assessed_on ? ` · Ngày: ${item.safety_assessed_on}` : ""}. Đánh giá do quản trị viên nhập.`
-            : "Không có thông tin đánh giá an toàn.";
+          assessment.textContent = canAssessEquipment
+            ? `Tình trạng: ${safety.label}. Tự động tính theo thiết bị đã khai báo, ngày hết hạn và đánh giá quản trị viên.${item.safety_assessed_on ? ` · Đánh giá quản trị: ${item.safety_assessed_on}` : ""}`
+            : "Chưa đủ dữ liệu để phân loại: vai trò này không xem được danh mục thiết bị và hạn sử dụng.";
           content.append(assessment);
         }
-        for (const record of records.filter((record) => kind === "facility" && record.facility_id === item.id && (record.kind === "device" || record.kind === "document"))) {
+        for (const record of records.filter((record) => kind === "facility" && record.facility_id === item.id && record.kind === "document")) {
           const entry = document.createElement("p");
-          entry.textContent = `${record.kind === "device" ? "Thiết bị" : "Hồ sơ"}: ${record.name}${record.details ? ` · ${record.details}` : ""}${record.quantity != null ? ` · Số lượng: ${record.quantity}` : ""}${record.expires_on ? ` · Hạn: ${record.expires_on}` : ""}`;
+          entry.textContent = `Hồ sơ: ${record.name}${record.details ? ` · ${record.details}` : ""}${record.expires_on ? ` · Hạn: ${record.expires_on}` : ""}`;
           content.append(entry);
         }
-        L.circleMarker(point, { radius: 8, color: "#ffffff", weight: 2, fillColor: kind === "hydrant" ? "#1674b9" : facilitySafety(item).color, fillOpacity: 1 })
+        if (kind === "facility") {
+          for (const device of safety?.devices || []) {
+            const entry = document.createElement("p");
+            entry.textContent = `Thiết bị PCCC: ${device.name}${device.quantity != null ? ` · Số lượng: ${device.quantity}` : ""} · Hạn: ${device.expires_on}${device.daysRemaining < 0 ? ` · Quá hạn ${Math.abs(device.daysRemaining)} ngày` : device.daysRemaining <= 30 ? ` · Còn ${device.daysRemaining} ngày` : ""}`;
+            content.append(entry);
+          }
+          for (const device of safety?.undatedDevices || []) {
+            const entry = document.createElement("p");
+            entry.textContent = `Thiết bị PCCC: ${device.name}${device.quantity != null ? ` · Số lượng: ${device.quantity}` : ""} · Chưa nhập ngày hết hạn.`;
+            content.append(entry);
+          }
+        }
+        L.circleMarker(point, { radius: 8, color: "#ffffff", weight: 2, fillColor: kind === "hydrant" ? "#1674b9" : safety?.color || safetyStatuses.unknown.color, fillOpacity: 1 })
           .bindPopup(content).addTo(map);
         details.textContent = `${item.address} · ${position.lat.toFixed(6)}, ${position.lng.toFixed(6)} · Gần đúng, cần xác minh${position.matchedAddress ? ` · Kết quả: ${position.matchedAddress}` : ""}${position.multiple ? " · Có nhiều kết quả" : ""}`;
       } else {
@@ -120,7 +132,7 @@ export async function showFacilityMap(facilities, elements, records = [], hydran
     else if (points.length > 1) map.fitBounds(points);
     status.textContent = tileFailed
       ? "Không tải được nền bản đồ; kiểm tra mạng, khóa Geoapify và hạn mức."
-      : `Tìm thấy ${found}/${entries.length} vị trí; ${unresolved} địa chỉ cần kiểm tra. Cơ sở: ${counts.safe} an toàn, ${counts.warning} sắp mất an toàn, ${counts.unsafe} mất an toàn, ${counts.unknown} chưa đánh giá${counts.unavailable ? `, ${counts.unavailable} không có thông tin đánh giá` : ""}. Không dùng tọa độ chưa xác minh để điều động.`;
+      : `Tìm thấy ${found}/${entries.length} vị trí; ${unresolved} địa chỉ cần kiểm tra. Màu cơ sở: ${counts.safe} an toàn theo dữ liệu, ${counts.warning} thiết bị sắp hết hạn trong 30 ngày, ${counts.unsafe} có thiết bị quá hạn hoặc đã đánh giá mất an toàn${canAssessEquipment ? "" : `, ${counts.unknown} chưa đủ dữ liệu do quyền truy cập`}. Không dùng tọa độ chưa xác minh để điều động.`;
   } catch (error) {
     console.error("Không thể cập nhật bản đồ:", error);
     if (status.isConnected) status.textContent = `Không thể cập nhật bản đồ: ${error.message}. Cơ sở vẫn được lưu; hãy thử lại sau.`;
