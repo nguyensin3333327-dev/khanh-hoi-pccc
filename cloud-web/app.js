@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { clearFacilityMap, lookupAddress, showFacilityMap } from "./map.js";
+import { encodeCsv } from "./csv.js";
+import { parseFacilityCsv, parseRecordCsv } from "./csv-import.js";
 
 const client = createClient(
   "https://giijtgbhcfmguubanexf.supabase.co",
@@ -56,10 +58,17 @@ function coordinateFields() {
     <label>Kinh độ (tự động)<input data-longitude readonly></label>
     <p class="full" data-coordinate-status aria-live="polite">Nhập địa chỉ rồi chuyển sang ô khác để tìm tọa độ. Kết quả chỉ gần đúng và cần xác minh.</p>`;
 }
+function csvActions(kind = "", facilityId = "") {
+  return `<div class="csv-actions">
+    <button type="button" data-export-csv="${kind}">Xuất CSV dùng với Excel</button>
+    ${kind ? `<form data-form="records-import" data-kind="${kind}" data-facility="${esc(facilityId)}"><label>Nhập CSV<input type="file" accept=".csv,text/csv" required></label><button>Nhập danh sách</button></form>` : `<form data-form="facility-import"><label>Nhập CSV cơ sở<input type="file" accept=".csv,text/csv" required></label><button>Nhập danh sách</button></form>`}
+  </div>`;
+}
 function recordsPanel(item) {
   const sections = Object.entries(kinds).map(([kind, label]) => `<section class="panel"><h3>${label}</h3>
     ${records.filter((record) => record.facility_id === item.id && record.kind === kind).map((record) => `<div class="entry"><strong>${esc(record.name)}</strong><small>${esc(record.details)} ${record.expires_on ? `· Hạn: ${esc(record.expires_on)}` : ""}</small><button class="danger" type="button" data-delete-record="${esc(record.id)}">Xóa</button></div>`).join("")}
-    <form data-form="record" data-facility="${esc(item.id)}" data-kind="${kind}"><label>Tên / nội dung<input name="name" maxlength="250" required></label><label>Chi tiết<input name="details" maxlength="1000"></label><label>Ngày hết hạn (nếu có)<input name="expires_on" type="date"></label><button>Thêm</button></form></section>`).join("");
+    <form data-form="record" data-facility="${esc(item.id)}" data-kind="${kind}"><label>Tên / nội dung<input name="name" maxlength="250" required></label><label>Chi tiết<input name="details" maxlength="1000"></label><label>Ngày hết hạn (nếu có)<input name="expires_on" type="date"></label><button>Thêm</button></form>
+    ${profile.role === "admin" ? csvActions(kind, item.id) : ""}</section>`).join("");
   return `<h2>${esc(item.name)}</h2><p>${esc(item.address)} · ${esc(item.facility_type || "Chưa có loại hình")} · ${esc(item.owner_name || "Chưa có chủ cơ sở")}</p><div class="grid">${sections}</div>`;
 }
 function inspectionsPanel() {
@@ -68,13 +77,47 @@ function inspectionsPanel() {
     ${inspections.map((item) => `<div class="entry"><strong>${esc(facilities.find((facility) => facility.id === item.facility_id)?.name || "Cơ sở")} · ${esc(item.inspection_date)}</strong><small>Kết quả: ${esc(item.result || "Chưa cập nhật")}</small>${profile.role === "officer" ? `<form data-form="inspection-result" data-id="${esc(item.id)}"><label>Kết quả<input name="result" maxlength="1000" required></label><button>Cập nhật kết quả</button></form>` : ""}</div>`).join("")}</section>`;
 }
 function adminPanel() {
-  return `<section class="panel"><h2>Thêm cơ sở</h2><form data-form="facility" class="form-grid">
+  return `<section class="panel"><h2>Danh sách cơ sở</h2>${csvActions()}</section><section class="panel"><h2>Thêm cơ sở</h2><form data-form="facility" class="form-grid">
     <label>Tên cơ sở<input name="name" maxlength="200" required></label><label>Loại hình<input name="facility_type" maxlength="200"></label><label>Chủ cơ sở<input name="owner_name" maxlength="200"></label><label>Số điện thoại<input name="phone" type="tel" maxlength="40"></label><label class="full">Địa chỉ<input name="address" data-coordinate-address maxlength="500" required></label>${coordinateFields()}<button>Thêm cơ sở</button></form></section>
     <section class="panel"><h2>Sửa địa chỉ cơ sở</h2><p>Sau khi lưu, bản đồ sẽ tìm lại vị trí từ địa chỉ mới.</p>
     ${facilities.map((item) => `<form data-form="facility-address" data-id="${esc(item.id)}" class="entry"><strong>${esc(item.name)}</strong><label>Địa chỉ<input name="address" data-coordinate-address maxlength="500" required value="${esc(item.address)}"></label>${coordinateFields()}<button>Lưu địa chỉ</button></form>`).join("")}</section>
     <section class="panel"><h2>Phê duyệt và phân quyền</h2><p>Chủ cơ sở cần được gán đúng cơ sở. Hãy xác minh danh tính trước khi duyệt.</p>
     ${profiles.filter((item) => item.user_id !== profile.user_id).map((item) => `<div class="entry"><strong>${esc(item.full_name || "Chưa có tên")} · ${esc(item.email)}</strong><small>${item.active ? "Đang hoạt động" : "Chưa kích hoạt"} · ${esc(roleNames[item.role] || item.role)}</small>
     <form data-form="profile" data-id="${esc(item.user_id)}" class="form-grid"><label>Vai trò<select name="role">${roleOptions(item.role)}</select></label><label>Cơ sở cho chủ cơ sở<select name="facility_id"><option value="">Không gán cơ sở</option>${facilityOptions(item.facility_id)}</select></label><label>Trạng thái<select name="active"><option value="false"${!item.active ? " selected" : ""}>Chưa kích hoạt</option><option value="true"${item.active ? " selected" : ""}>Đang hoạt động</option></select></label><button>Lưu phân quyền</button></form></div>`).join("")}</section>`;
+}
+function downloadCsv(filename, headers, rows) {
+  const url = URL.createObjectURL(new Blob([encodeCsv(headers, rows)], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+async function selectedCsv(form) {
+  const file = form.querySelector('input[type="file"]').files[0];
+  if (!file) throw new Error("Chọn tệp CSV trước khi nhập.");
+  if (file.size > 1_000_000) throw new Error("Tệp CSV vượt quá giới hạn 1 MB.");
+  return file.text();
+}
+async function importFacilities(form) {
+  const imported = parseFacilityCsv(await selectedCsv(form), facilities);
+  checked(await client.from("pccc_facilities").insert(imported));
+  return imported.length;
+}
+async function importRecords(form) {
+  const imported = parseRecordCsv(await selectedCsv(form), form.dataset.facility, form.dataset.kind);
+  checked(await client.from("pccc_records").insert(imported));
+  return imported.length;
+}
+function exportCsv(button) {
+  const kind = button.dataset.exportCsv;
+  if (kind) {
+    const rows = records.filter((item) => item.facility_id === button.closest(".panel").querySelector('[data-form="records-import"]')?.dataset.facility && item.kind === kind);
+    downloadCsv(`${kind}-pccc.csv`, ["Tên / nội dung", "Chi tiết", "Ngày hết hạn"], rows.map((item) => [item.name, item.details, item.expires_on || ""]));
+    return;
+  }
+  downloadCsv("danh-sach-co-so.csv", ["Tên cơ sở", "Loại hình", "Chủ cơ sở", "Số điện thoại", "Địa chỉ"],
+    facilities.map((item) => [item.name, item.facility_type, item.owner_name, item.phone, item.address]));
 }
 function render() {
   clearFacilityMap();
@@ -186,7 +229,14 @@ document.getElementById("dashboard").addEventListener("submit", async (event) =>
   const fields = Object.fromEntries(new FormData(form));
   button.disabled = true;
   try {
-    if (form.dataset.form === "facility") {
+    let successMessage = "Đã lưu.";
+    if (form.dataset.form === "facility-import") {
+      const count = await importFacilities(form);
+      successMessage = `Đã nhập ${count} cơ sở.`;
+    } else if (form.dataset.form === "records-import") {
+      const count = await importRecords(form);
+      successMessage = `Đã nhập ${count} mục.`;
+    } else if (form.dataset.form === "facility") {
       checked(await client.from("pccc_facilities").insert(fields));
     } else if (form.dataset.form === "facility-address") {
       checked(await client.from("pccc_facilities").update({ address: fields.address }).eq("id", form.dataset.id).select().single());
@@ -203,13 +253,19 @@ document.getElementById("dashboard").addEventListener("submit", async (event) =>
       checked(await client.from("pccc_profiles").update({ role: fields.role, active: fields.active === "true", facility_id: fields.role === "owner" ? fields.facility_id || null : null }).eq("user_id", form.dataset.id).select().single());
     } else return;
     await refresh();
-    notify("Đã lưu.");
+    notify(successMessage);
   } catch (error) {
     notify(`Không lưu được: ${error.message}`);
   }
   finally { button.disabled = false; }
 });
 document.getElementById("dashboard").addEventListener("click", async (event) => {
+  const exportButton = event.target.closest("[data-export-csv]");
+  if (exportButton) {
+    try { exportCsv(exportButton); }
+    catch (error) { notify(`Không xuất được CSV: ${error.message}`); }
+    return;
+  }
   const button = event.target.closest("[data-delete-record]");
   if (!button || !window.confirm("Xóa mục này?")) return;
   button.disabled = true;

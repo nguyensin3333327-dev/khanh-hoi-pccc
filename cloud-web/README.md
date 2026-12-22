@@ -7,11 +7,12 @@
 - Đăng nhập và đăng ký qua Supabase Auth; tài khoản mới ở trạng thái chờ duyệt.
 - Quản trị viên duyệt vai trò và gán chủ cơ sở vào một cơ sở. RLS được thiết kế để chủ cơ sở chỉ truy cập dữ liệu cơ sở mình; cán bộ được xem danh mục tên/địa chỉ, tạo lịch và ghi kết quả kiểm tra của mình.
 - Tạo cơ sở, thêm/xóa mục thiết bị, hồ sơ, nhân viên, đội PCCC; ghi nhận sự cố và lịch kiểm tra.
+- Quản trị viên có thể nhập/xuất danh sách cơ sở và từng danh mục thiết bị/hồ sơ/nhân viên/đội PCCC bằng CSV UTF-8 tương thích Excel. Nhập tối đa 500 dòng/tệp; tên và địa chỉ cơ sở là bắt buộc, trường còn lại có thể để trống. Nhập chỉ thêm mới, không cập nhật hoặc xóa dữ liệu đang có.
 - Bản phát triển hiển thị cơ sở được phép trên OpenStreetMap qua Geoapify. Địa chỉ được gửi tới Geoapify khi tra cứu trong biểu mẫu hoặc mở bản đồ để tính tọa độ tạm thời. Tọa độ gần đúng và phải xác minh thực địa; nếu không tìm được, cơ sở vẫn được lưu và quản trị viên có thể sửa địa chỉ. Tọa độ không được lưu lâu dài và không được dùng để điều động.
 
 ## Còn thiếu trước khi dùng thật
 
-Chưa có trụ nước, điểm chữa cháy công cộng, tổ liên gia, danh bạ cảnh sát khu vực, nhập/xuất Word/Excel, ảnh biên bản, mẫu kiểm tra chính thức, định tuyến xe chữa cháy, ghi nhật ký kiểm toán, hoặc quy trình sao lưu/khôi phục toàn bộ đã kiểm chứng. Bản đồ chưa phân loại an toàn xanh/vàng/đỏ. MFA chưa được bật trên hệ thống đang chạy. Chưa có gói cài đặt native. Mật khẩu, khôi phục tài khoản, xác nhận email và chính sách chống lạm dụng phụ thuộc cấu hình Supabase. Tên và hình nhận diện cần được cơ quan có thẩm quyền cho phép.
+Chưa có trụ nước, điểm chữa cháy công cộng, tổ liên gia, danh bạ cảnh sát khu vực, xuất Word/XLSX, ảnh biên bản, mẫu kiểm tra chính thức, định tuyến xe chữa cháy, ghi nhật ký kiểm toán, hoặc quy trình sao lưu/khôi phục toàn bộ đã kiểm chứng. Bản đồ chưa phân loại an toàn xanh/vàng/đỏ. MFA chưa được bật trên hệ thống đang chạy. Chưa có gói cài đặt native. Mật khẩu, khôi phục tài khoản, xác nhận email và chính sách chống lạm dụng phụ thuộc cấu hình Supabase. Tên và hình nhận diện cần được cơ quan có thẩm quyền cho phép.
 
 Trước khi vận hành phải có hạ tầng được cơ quan phê duyệt; kiểm thử độc lập trên chính dự án Supabase và tên miền triển khai, bao gồm chính sách RLS, quyền tài khoản và khóa, MFA, thời hạn phiên, cơ chế cấp/thu hồi tài khoản, bảo vệ dữ liệu, ghi nhật ký, sao lưu/khôi phục, cảnh báo, quy trình 114 và diễn tập. Không dùng mã nguồn này để thay thế quy trình tiếp nhận, xử lý khẩn cấp.
 
