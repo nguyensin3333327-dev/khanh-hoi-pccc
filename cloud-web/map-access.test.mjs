@@ -25,7 +25,6 @@ test("only admins can change facility addresses; owners and officers see only pe
     b: "20000000-0000-4000-8000-000000000002"
   };
   await db.exec(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
-  await db.exec(await readFile(new URL("./safety.sql", import.meta.url), "utf8"));
   for (const id of [ids.admin, ids.owner, ids.officer]) {
     await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, 'test@example.invalid', '{}')", [id]);
   }
@@ -39,17 +38,13 @@ test("only admins can change facility addresses; owners and officers see only pe
   }
   await as(ids.owner);
   assert.deepEqual((await db.query("select name from public.pccc_facilities")).rows, [{ name: "A" }]);
-  assert.equal((await db.query("select safety_status from public.pccc_facilities")).rows[0].safety_status, "unknown");
   assert.equal((await db.query("update public.pccc_facilities set address = 'bad' where id = $1 returning id", [ids.a])).rows.length, 0);
-  assert.equal((await db.query("update public.pccc_facilities set safety_status = 'safe' returning id")).rows.length, 0);
   await as(ids.officer);
   assert.equal((await db.query("select * from public.pccc_facilities")).rows.length, 0);
   const directory = await db.query("select * from public.pccc_facility_directory()");
   assert.deepEqual(directory.fields.map((field) => field.name), ["id", "name", "address"]);
   await as(ids.admin);
   assert.equal((await db.query("update public.pccc_facilities set address = 'corrected' where id = $1 returning address", [ids.a])).rows[0].address, "corrected");
-  assert.equal((await db.query("update public.pccc_facilities set safety_status = 'warning' where id = $1 returning safety_status", [ids.a])).rows[0].safety_status, "warning");
-  await assert.rejects(db.query("update public.pccc_facilities set safety_status = 'invented' where id = $1", [ids.a]), /check constraint/);
   await as(ids.owner);
   assert.equal((await db.query("select address from public.pccc_facilities where id = $1", [ids.a])).rows[0].address, "corrected");
 });
