@@ -1,0 +1,7 @@
+{
+  "name": "khanh-hoi-pccc",
+  "compatibility_date": "2025-11-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}

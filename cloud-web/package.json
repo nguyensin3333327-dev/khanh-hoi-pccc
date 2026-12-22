@@ -1,0 +1,18 @@
+{
+  "name": "khanh-hoi-pccc-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.121.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "esbuild": "0.28.2",
+    "wrangler": "4.176.2"
+  }
+}

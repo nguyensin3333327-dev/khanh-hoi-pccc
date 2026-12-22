@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Hệ thống quản lý PCCC - Khánh Hội</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body class="is-guest">
+  <header class="masthead">
+    <img src="cong-an-hieu.webp" alt="Công an hiệu">
+    <div><small>CÔNG AN THÀNH PHỐ HỒ CHÍ MINH<br>CÔNG AN PHƯỜNG KHÁNH HỘI</small><strong>HỆ THỐNG QUẢN LÝ PCCC</strong></div>
+    <button id="logout" type="button" hidden>Đăng xuất</button>
+  </header>
+  <div class="warning"><strong>CHƯA ĐƯỢC ĐƯA VÀO VẬN HÀNH.</strong> Chức năng báo cháy chưa gửi thông báo hoặc điều động lực lượng. Khi có cháy, gọi 114.</div>
+  <main>
+    <div id="message" role="status" aria-live="polite"></div>
+    <section id="login" class="login-scene" aria-labelledby="systemTitle">
+      <div class="scene-ribbon scene-ribbon-gold" aria-hidden="true"></div>
+      <div class="scene-ribbon scene-ribbon-red" aria-hidden="true"></div>
+      <div class="login-content">
+        <div class="login-heading">
+          <img class="brand-mark" src="cong-an-hieu.webp" alt="Công an hiệu">
+          <p class="agency-name">CÔNG AN THÀNH PHỐ HỒ CHÍ MINH<br><span>CÔNG AN PHƯỜNG KHÁNH HỘI</span></p>
+          <h1 id="systemTitle">HỆ THỐNG QUẢN LÝ <span>PCCC</span></h1>
+          <p class="login-subtitle">Chủ động phòng cháy · An toàn cộng đồng</p>
+        </div>
+        <div class="login-card">
+          <div class="card-topline"></div>
+          <div class="card-content">
+            <div class="card-eyebrow">● CỔNG TRUY CẬP HỆ THỐNG</div>
+            <h2>Đăng nhập hệ thống</h2>
+            <p class="card-intro">Đăng nhập bằng tài khoản đã được cấp.</p>
+            <form id="loginForm">
+              <label>Email<input name="email" type="email" autocomplete="username" placeholder="Nhập email" required></label>
+              <label>Mật khẩu<input name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required></label>
+              <button type="submit" class="login-submit">Đăng nhập</button>
+            </form>
+            <details>
+              <summary>Yêu cầu cấp tài khoản</summary>
+              <form id="signupForm">
+                <label>Họ và tên<input name="full_name" maxlength="200" required></label>
+                <label>Email<input name="email" type="email" autocomplete="email" required></label>
+                <label>Mật khẩu<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+                <button type="submit">Gửi yêu cầu</button>
+              </form>
+              <p>Đăng ký phụ thuộc cấu hình xác nhận email. Tài khoản cần được quản trị viên phê duyệt.</p>
+            </details>
+          </div>
+        </div>
+        <p class="login-footer">CHƯA ĐƯỢC ĐƯA VÀO VẬN HÀNH</p>
+      </div>
+    </section>
+    <section id="dashboard" hidden></section>
+  </main>
+</body>
+</html>
