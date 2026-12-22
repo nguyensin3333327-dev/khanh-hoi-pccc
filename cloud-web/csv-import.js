@@ -1,4 +1,5 @@
 import { normalizeHeader, parseCsv } from "./csv.js";
+import { calculateExpiry } from "./records.js";
 
 function readRows(text, aliases, required, maxColumns) {
   const { headers, rows } = parseCsv(text);
@@ -38,7 +39,7 @@ export function parseFacilityCsv(text, existingFacilities = []) {
       address: get("address"),
       facility_type: get("facility_type"),
       owner_name: get("owner_name"),
-      phone: get("phone")
+      phone: get("phone").replace(/^'(?=\+\d)/, "")
     };
     if (!facility.name || facility.name.length > 200 || !facility.address || facility.address.length > 500 ||
         facility.facility_type.length > 200 || facility.owner_name.length > 200 || facility.phone.length > 40) {
@@ -57,7 +58,10 @@ export function parseRecordCsv(text, facilityId, kind) {
   const lines = readRows(text, {
     name: ["name", "ten", "tennoidung", "noidung"],
     details: ["details", "chitiet", "mota"],
-    expires_on: ["expireson", "ngayhethan", "han"]
+    expires_on: ["expireson", "ngayhethan", "han"],
+    quantity: ["quantity", "soluong"],
+    issued_on: ["issuedon", "ngaylap", "ngaylaphoso"],
+    valid_months: ["validmonths", "thoihanthang"]
   }, ["name"], 10);
   return lines.map(({ get, line }) => {
     const name = get("name");
@@ -70,6 +74,26 @@ export function parseRecordCsv(text, facilityId, kind) {
         throw new Error(`Dòng ${line}: ngày hết hạn phải theo định dạng YYYY-MM-DD.`);
       }
     }
-    return { facility_id: facilityId, kind, name, details, expires_on };
+    const record = { facility_id: facilityId, kind, name, details, expires_on };
+    if (kind === "device") {
+      const quantity = get("quantity");
+      if (quantity && (!/^\d+$/.test(quantity) || !Number.isSafeInteger(Number(quantity)) || Number(quantity) > 1000000)) {
+        throw new Error(`Dòng ${line}: số lượng phải là số nguyên từ 0 đến 1000000.`);
+      }
+      record.quantity = quantity ? Number(quantity) : null;
+    }
+    if (kind === "document") {
+      const issued = get("issued_on");
+      const months = get("valid_months");
+      if (issued && !calculateExpiry(issued, 1)) throw new Error(`Dòng ${line}: ngày lập phải theo định dạng YYYY-MM-DD.`);
+      if (months && (!issued || !calculateExpiry(issued, months))) throw new Error(`Dòng ${line}: thời hạn từ 1 đến 1200 tháng và cần có ngày lập hợp lệ.`);
+      if (months && expires_on && calculateExpiry(issued, months) !== expires_on) {
+        throw new Error(`Dòng ${line}: ngày hết hạn không khớp ngày lập và thời hạn.`);
+      }
+      record.issued_on = issued || null;
+      record.valid_months = months ? Number(months) : null;
+      if (months) record.expires_on = calculateExpiry(issued, months);
+    }
+    return record;
   });
 }
