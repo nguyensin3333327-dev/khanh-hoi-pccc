@@ -8,6 +8,12 @@ await Promise.all([
   copyFile("styles.css", "dist/cloud-styles.css"),
   copyFile("node_modules/leaflet/dist/leaflet.css", "dist/cloud-leaflet.css"),
   copyFile("cong-an-hieu.webp", "dist/cong-an-hieu.webp"),
+  copyFile("manifest.webmanifest", "dist/manifest.webmanifest"),
+  copyFile("pwa-register.js", "dist/pwa-register.js"),
+  copyFile("pwa-service-worker.js", "dist/pwa-service-worker.js"),
+  copyFile("app-icon-180.png", "dist/app-icon-180.png"),
+  copyFile("app-icon-192.png", "dist/app-icon-192.png"),
+  copyFile("app-icon-512.png", "dist/app-icon-512.png"),
   copyFile("_headers", "dist/_headers"),
   copyFile("legacy-sw-migration.js", "dist/legacy-sw-migration.js")
 ]);

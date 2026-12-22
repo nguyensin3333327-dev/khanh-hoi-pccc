@@ -5,6 +5,7 @@
 ## Những gì đã có
 
 - Sau khi đăng nhập, menu chức năng nằm bên trái trên máy tính và chuyển thành thanh cuộn ngang trên điện thoại. Trang Bản đồ số hiển thị bản đồ rộng, số cơ sở xanh/vàng/đỏ và địa chỉ/thiết bị cần khắc phục; chọn địa chỉ để mở chi tiết cơ sở.
+- Ứng dụng hỗ trợ cài dưới dạng PWA trên Windows, Android và iPhone từ trang HTTPS; bộ nhớ ngoại tuyến chỉ lưu vỏ ứng dụng/tệp tĩnh, không lưu dữ liệu cơ sở hoặc phiên làm việc. Đăng nhập, dữ liệu, tra cứu và bản đồ vẫn cần Internet.
 - Quản trị viên có mục Quản lý tài khoản để duyệt, phân quyền và khóa/mở quyền truy cập dữ liệu, cùng danh bạ số điện thoại chủ cơ sở để xem, gọi hoặc sửa thông tin. Khóa quyền không thu hồi ngay phiên đăng nhập hoặc xóa dữ liệu đã hiển thị trên thiết bị.
 - Chức năng xóa cơ sở chỉ hoạt động sau khi áp dụng `facility-delete.sql`. Quản trị viên chỉ xóa được cơ sở không còn tài khoản, mục hồ sơ/thiết bị/nhân viên/đội PCCC, kiểm tra hoặc sự cố liên quan; dữ liệu liên quan không tự động bị xóa.
 - Đăng nhập và đăng ký qua Supabase Auth; tài khoản mới ở trạng thái chờ duyệt.
@@ -20,7 +21,7 @@
 
 ## Còn thiếu trước khi dùng thật
 
-Chưa có mẫu kiểm tra chính thức, định tuyến xe chữa cháy, ghi nhật ký kiểm toán, hoặc quy trình sao lưu/khôi phục toàn bộ đã kiểm chứng. MFA chưa được bật trên hệ thống đang chạy. Chưa có gói cài đặt native. Mật khẩu, khôi phục tài khoản, xác nhận email và chính sách chống lạm dụng phụ thuộc cấu hình Supabase. Tên và hình nhận diện cần được cơ quan có thẩm quyền cho phép.
+Chưa có mẫu kiểm tra chính thức, định tuyến xe chữa cháy, ghi nhật ký kiểm toán, hoặc quy trình sao lưu/khôi phục toàn bộ đã kiểm chứng. MFA chưa được bật trên hệ thống đang chạy. Không tạo bộ cài native `.exe`, `.apk` hoặc `.ipa`; ứng dụng được cài từ trình duyệt theo dạng PWA. Mật khẩu, khôi phục tài khoản, xác nhận email và chính sách chống lạm dụng phụ thuộc cấu hình Supabase. Tên và hình nhận diện cần được cơ quan có thẩm quyền cho phép.
 
 Trước khi vận hành phải có hạ tầng được cơ quan phê duyệt; kiểm thử độc lập trên chính dự án Supabase và tên miền triển khai, bao gồm chính sách RLS, quyền tài khoản và khóa, MFA, thời hạn phiên, cơ chế cấp/thu hồi tài khoản, bảo vệ dữ liệu, ghi nhật ký, sao lưu/khôi phục, cảnh báo, quy trình 114 và diễn tập. Không dùng mã nguồn này để thay thế quy trình tiếp nhận, xử lý khẩn cấp.
 
@@ -35,6 +36,12 @@ npm run build
 ```
 
 Kết quả tĩnh nằm trong `dist/`; `wrangler.jsonc` cấu hình Cloudflare Workers Static Assets dùng thư mục này. `_headers` chứa chính sách trình duyệt cho tên miền Supabase đã cấu hình; cần xác minh các header sau khi triển khai. URL và publishable key trong `app.js` là thông tin phía trình duyệt; không đưa `service_role`, secret key hoặc mật khẩu vào mã nguồn.
+
+## Cài ứng dụng trên thiết bị
+
+Triển khai trang lên HTTPS và chờ Cloudflare báo **Ready**. Trên Windows, mở trang bằng Microsoft Edge hoặc Chrome, chọn biểu tượng **Cài đặt ứng dụng** ở thanh địa chỉ (hoặc menu → **Cài đặt trang web dưới dạng ứng dụng**). Trên Android, mở bằng Chrome → menu ⋮ → **Cài đặt ứng dụng** hoặc **Thêm vào màn hình chính**. Trên iPhone/iPad, mở bằng Safari → **Chia sẻ** → **Thêm vào màn hình chính** → **Thêm**. Mở biểu tượng mới để chạy cửa sổ độc lập.
+
+PWA cần được cài từ tên miền HTTPS, không mở `index.html` trực tiếp từ tệp ZIP. Không có gói App Store/TestFlight hoặc file cài `.exe`/`.apk`; đăng nhập và thao tác dữ liệu cần kết nối mạng.
 
 Nếu thiết bị từng mở bản demo cũ tại cùng tên miền, truy cập trang mới kèm tham số `?v=20261222` một lần. Trang mới gỡ đăng ký service worker cũ của ứng dụng mà không xóa dữ liệu `localStorage` hoặc bộ nhớ cache; các tệp mới dùng tên riêng để tránh tải nhầm mã cũ.
 

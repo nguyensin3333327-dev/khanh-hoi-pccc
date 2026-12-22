@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Khánh Hội - Quản lý PCCC",
+  "short_name": "Khánh Hội PCCC",
+  "description": "Ứng dụng quản lý thông tin phòng cháy, chữa cháy Khánh Hội.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f2f6f3",
+  "theme_color": "#0b513a",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
