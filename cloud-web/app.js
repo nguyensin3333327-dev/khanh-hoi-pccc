@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { clearFacilityMap, showFacilityMap } from "./map.js";
 
 const client = createClient(
   "https://giijtgbhcfmguubanexf.supabase.co",
@@ -24,6 +25,7 @@ function checked(result) {
   return result.data;
 }
 function showLogin() {
+  clearFacilityMap();
   profile = null;
   document.body.classList.add("is-guest");
   document.getElementById("login").hidden = false;
@@ -42,6 +44,13 @@ function reportPanel() {
     ${facilities.length ? `<form data-form="report" class="form-grid"><label>Cơ sở<select name="facility_id" required>${facilityOptions()}</select></label><label>Mô tả sự cố<input name="description" maxlength="1000" required></label><button>Ghi nhận sự cố</button></form>` : "<p>Chưa có cơ sở được phép chọn.</p>"}
     ${reports.map((item) => `<div class="entry"><strong>${esc(item.description)}</strong><small>${esc(facilities.find((facility) => facility.id === item.facility_id)?.name || "Cơ sở")} · ${esc(new Date(item.created_at).toLocaleString("vi-VN"))}</small></div>`).join("")}</section>`;
 }
+function mapPanel() {
+  return `<section class="panel"><h2>Bản đồ số</h2>
+    <p>Địa chỉ được gửi tới Geoapify để tìm vị trí khi mở bản đồ. Dấu xám: chưa đánh giá an toàn. Vị trí cần được xác minh thực địa; không dùng để điều động.</p>
+    <div id="facility-map" class="facility-map" aria-label="Bản đồ cơ sở"></div>
+    <div id="map-status" role="status" aria-live="polite">Đang tải bản đồ...</div>
+    <div id="map-locations"></div></section>`;
+}
 function recordsPanel(item) {
   const sections = Object.entries(kinds).map(([kind, label]) => `<section class="panel"><h3>${label}</h3>
     ${records.filter((record) => record.facility_id === item.id && record.kind === kind).map((record) => `<div class="entry"><strong>${esc(record.name)}</strong><small>${esc(record.details)} ${record.expires_on ? `· Hạn: ${esc(record.expires_on)}` : ""}</small><button class="danger" type="button" data-delete-record="${esc(record.id)}">Xóa</button></div>`).join("")}
@@ -56,11 +65,14 @@ function inspectionsPanel() {
 function adminPanel() {
   return `<section class="panel"><h2>Thêm cơ sở</h2><form data-form="facility" class="form-grid">
     <label>Tên cơ sở<input name="name" maxlength="200" required></label><label>Loại hình<input name="facility_type" maxlength="200"></label><label>Chủ cơ sở<input name="owner_name" maxlength="200"></label><label>Số điện thoại<input name="phone" type="tel" maxlength="40"></label><label class="full">Địa chỉ<input name="address" maxlength="500" required></label><button>Thêm cơ sở</button></form></section>
+    <section class="panel"><h2>Sửa địa chỉ cơ sở</h2><p>Sau khi lưu, bản đồ sẽ tìm lại vị trí từ địa chỉ mới.</p>
+    ${facilities.map((item) => `<form data-form="facility-address" data-id="${esc(item.id)}" class="entry"><strong>${esc(item.name)}</strong><label>Địa chỉ<input name="address" maxlength="500" required value="${esc(item.address)}"></label><button>Lưu địa chỉ</button></form>`).join("")}</section>
     <section class="panel"><h2>Phê duyệt và phân quyền</h2><p>Chủ cơ sở cần được gán đúng cơ sở. Hãy xác minh danh tính trước khi duyệt.</p>
     ${profiles.filter((item) => item.user_id !== profile.user_id).map((item) => `<div class="entry"><strong>${esc(item.full_name || "Chưa có tên")} · ${esc(item.email)}</strong><small>${item.active ? "Đang hoạt động" : "Chưa kích hoạt"} · ${esc(roleNames[item.role] || item.role)}</small>
     <form data-form="profile" data-id="${esc(item.user_id)}" class="form-grid"><label>Vai trò<select name="role">${roleOptions(item.role)}</select></label><label>Cơ sở cho chủ cơ sở<select name="facility_id"><option value="">Không gán cơ sở</option>${facilityOptions(item.facility_id)}</select></label><label>Trạng thái<select name="active"><option value="false"${!item.active ? " selected" : ""}>Chưa kích hoạt</option><option value="true"${item.active ? " selected" : ""}>Đang hoạt động</option></select></label><button>Lưu phân quyền</button></form></div>`).join("")}</section>`;
 }
 function render() {
+  clearFacilityMap();
   document.body.classList.remove("is-guest");
   document.getElementById("login").hidden = true;
   document.getElementById("logout").hidden = false;
@@ -71,7 +83,7 @@ function render() {
     return;
   }
   dashboard.innerHTML = `<h1>Xin chào, ${esc(profile.full_name || profile.email)}</h1><p>Vai trò: ${esc(roleNames[profile.role])}</p>
-    ${reportPanel()}${profile.role === "admin" ? adminPanel() : ""}
+    ${mapPanel()}${reportPanel()}${profile.role === "admin" ? adminPanel() : ""}
     ${profile.role !== "officer" ? facilities.map(recordsPanel).join("") : ""}
     ${profile.role !== "owner" ? inspectionsPanel() : ""}`;
 }
@@ -90,6 +102,11 @@ async function refresh() {
   ]);
   [facilities, records, inspections, reports, profiles] = results.map(checked);
   render();
+  void showFacilityMap(facilities, {
+    map: document.getElementById("facility-map"),
+    status: document.getElementById("map-status"),
+    locations: document.getElementById("map-locations")
+  }, records);
 }
 
 document.getElementById("loginForm").addEventListener("submit", async (event) => {
@@ -133,6 +150,8 @@ document.getElementById("dashboard").addEventListener("submit", async (event) =>
   try {
     if (form.dataset.form === "facility") {
       checked(await client.from("pccc_facilities").insert(fields));
+    } else if (form.dataset.form === "facility-address") {
+      checked(await client.from("pccc_facilities").update({ address: fields.address }).eq("id", form.dataset.id).select().single());
     } else if (form.dataset.form === "record") {
       checked(await client.from("pccc_records").insert({ ...fields, expires_on: fields.expires_on || null, facility_id: form.dataset.facility, kind: form.dataset.kind }));
     } else if (form.dataset.form === "inspection") {
@@ -147,7 +166,9 @@ document.getElementById("dashboard").addEventListener("submit", async (event) =>
     } else return;
     await refresh();
     notify("Đã lưu.");
-  } catch (error) { notify(`Không lưu được: ${error.message}`); }
+  } catch (error) {
+    notify(`Không lưu được: ${error.message}`);
+  }
   finally { button.disabled = false; }
 });
 document.getElementById("dashboard").addEventListener("click", async (event) => {
