@@ -26,6 +26,9 @@ export function clearFacilityMap() {
   if (activeMap) activeMap.remove();
   activeMap = undefined;
 }
+export function resizeFacilityMap() {
+  if (activeMap) activeMap.invalidateSize();
+}
 
 export async function showFacilityMap(facilities, elements, records = [], hydrants = []) {
   const { map: mapElement, status, locations } = elements;

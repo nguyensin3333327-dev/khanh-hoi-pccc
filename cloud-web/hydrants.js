@@ -21,14 +21,16 @@ function fields(item, esc) {
 export function hydrantsPanel(items, esc) {
   return `<section class="panel" id="hydrants"><h2>Danh sách trụ nước (${items.length})</h2>
     <p>Chỉ quản trị viên được xem và sửa danh sách này. Tình trạng và vị trí cần được xác minh thực địa; không dùng để điều động.</p>
-    <form data-form="hydrant" class="form-grid">${fields({ address: "", status: "unknown", notes: "" }, esc)}<button>Thêm trụ nước</button></form>
-    <div class="csv-actions">
+    <details class="action-details" data-remember="hydrant-add"><summary>+ Thêm trụ nước</summary>
+    <form data-form="hydrant" class="form-grid">${fields({ address: "", status: "unknown", notes: "" }, esc)}<button>Thêm trụ nước</button></form></details>
+    <details class="action-details" data-remember="hydrant-transfer"><summary>Nhập / xuất danh sách</summary><div class="csv-actions">
       <button type="button" data-export-hydrants>Xuất CSV</button><button type="button" data-xlsx-hydrants>Xuất Excel (.xlsx)</button>
       <form data-form="hydrant-import"><label>Nhập CSV hoặc XLSX trụ nước<input type="file" accept=".csv,.xlsx" required></label><button>Nhập danh sách</button></form>
-    </div>
-    ${items.map((item) => `<div class="entry"><form data-form="hydrant-update" data-id="${esc(item.id)}" class="form-grid">
+    </div></details>
+    <div class="item-list">${items.length ? items.map((item) => `<details class="item-details" data-remember="hydrant-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(item.address)}</strong><small>${esc(statuses[item.status] || "Chưa xác minh")}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
+      <form data-form="hydrant-update" data-id="${esc(item.id)}" class="form-grid">
       ${fields(item, esc)}<button>Lưu trụ nước</button></form>
-      <button type="button" class="danger" data-delete-hydrant="${esc(item.id)}">Xóa trụ nước</button></div>`).join("")}</section>`;
+      <button type="button" class="danger" data-delete-hydrant="${esc(item.id)}">Xóa trụ nước</button></details>`).join("") : "<p>Chưa có trụ nước nào.</p>"}</div></section>`;
 }
 
 export function hydrantsCsvRows(items) {

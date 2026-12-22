@@ -4,6 +4,7 @@
 
 ## Những gì đã có
 
+- Sau khi đăng nhập, màn hình tổng quan hiển thị các ô chức năng và số lượng theo quyền tài khoản. Chọn ô để mở danh sách, chọn từng dòng để xem hoặc sửa chi tiết; dùng nút “Về tổng quan” để chuyển danh mục. Nhập/xuất và thêm mới nằm trong các mục có thể mở rộng.
 - Đăng nhập và đăng ký qua Supabase Auth; tài khoản mới ở trạng thái chờ duyệt.
 - Quản trị viên duyệt vai trò và gán chủ cơ sở vào một cơ sở. RLS được thiết kế để chủ cơ sở chỉ truy cập dữ liệu cơ sở mình; cán bộ được xem danh mục tên/địa chỉ, tạo lịch và ghi kết quả kiểm tra của mình.
 - Tạo cơ sở, thêm/xóa mục thiết bị, hồ sơ, nhân viên, đội PCCC; ghi nhận sự cố và lịch kiểm tra.
@@ -47,7 +48,7 @@ Nếu thiết bị từng mở bản demo cũ tại cùng tên miền, truy cậ
 
 ## Cấu hình bản đồ
 
-Tạo dự án Geoapify gói Free và khóa dành riêng cho trình duyệt, hạn chế khóa theo HTTP referrer của đúng tên miền triển khai và các API cần thiết. Khóa trình duyệt có thể xem được; không dùng khóa server hoặc khóa bí mật. Đặt biến build Cloudflare `GEOAPIFY_BROWSER_KEY`, sau đó build lại. Không đưa khóa vào repository. Mỗi lần tải trang, địa chỉ của các cơ sở tài khoản được phép xem được gửi tới Geoapify để tìm vị trí. Kết quả được giữ tạm trong bộ nhớ của trang. Nền bản đồ và tra cứu cùng dùng hạn mức gói Free; khi hết lượt hoặc có lỗi, bản đồ có thể ngừng hiển thị. Kiểm tra chính sách dữ liệu và hạn mức trước khi sử dụng.
+Tạo dự án Geoapify gói Free và khóa dành riêng cho trình duyệt, hạn chế khóa theo HTTP referrer của đúng tên miền triển khai và các API cần thiết. Khóa trình duyệt có thể xem được; không dùng khóa server hoặc khóa bí mật. Đặt biến build Cloudflare `GEOAPIFY_BROWSER_KEY`, sau đó build lại. Không đưa khóa vào repository. Khi mở bản đồ, địa chỉ của các cơ sở và trụ nước tài khoản được phép xem được gửi tới Geoapify để tìm vị trí. Kết quả được giữ tạm trong bộ nhớ của trang. Nền bản đồ và tra cứu cùng dùng hạn mức gói Free; khi hết lượt hoặc có lỗi, bản đồ có thể ngừng hiển thị. Kiểm tra chính sách dữ liệu và hạn mức trước khi sử dụng.
 
 `cloudflare-upload.zip` là gói cũ trước khi có bản đồ; không dùng gói đó để triển khai phiên bản này. Phải build lại với biến môi trường trên.
 

@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { clearFacilityMap, lookupAddress, showFacilityMap } from "./map.js";
+import { clearFacilityMap, lookupAddress, resizeFacilityMap, showFacilityMap } from "./map.js";
+import { dashboardCard, dashboardCards } from "./dashboard.js";
 import { encodeCsv } from "./csv.js";
 import { parseFacilityCsv, parseRecordCsv } from "./csv-import.js";
 import { hydrantsCsvRows, hydrantsPanel, parseHydrantsCsv } from "./hydrants.js";
@@ -23,6 +24,8 @@ let reports = [];
 let profiles = [];
 let hydrants = [];
 let community = { points: [], equipment: [], team: [], officers: [] };
+let activePage = "overview";
+let mapStarted = false;
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -40,6 +43,8 @@ function checked(result) {
 }
 function showLogin() {
   clearFacilityMap();
+  activePage = "overview";
+  mapStarted = false;
   profile = null;
   document.body.classList.add("is-guest");
   document.getElementById("login").hidden = false;
@@ -55,8 +60,9 @@ function roleOptions(selected) {
 }
 function reportPanel() {
   return `<section class="panel"><h2>Ghi nhận sự cố</h2><p>Chỉ ghi dữ liệu. <strong>Không tự gửi báo động, không thông báo người trực hoặc điều động xe.</strong> Khi có cháy, gọi 114.</p>
-    ${facilities.length ? `<form data-form="report" class="form-grid"><label>Cơ sở<select name="facility_id" required>${facilityOptions()}</select></label><label>Mô tả sự cố<input name="description" maxlength="1000" required></label><label>Loại sự cố<input name="category" maxlength="200" placeholder="Ví dụ: chập điện"></label><label>Khu vực xảy ra<input name="location" maxlength="500"></label><label>Ngày xảy ra<input name="occurred_on" type="date"></label><label>Kết quả xử lý<input name="outcome" maxlength="1000"></label><button>Ghi nhận sự cố</button></form>` : "<p>Chưa có cơ sở được phép chọn.</p>"}
-    ${reports.map((item) => `<div class="entry"><strong>${esc(item.description)}</strong><small>${esc(facilities.find((facility) => facility.id === item.facility_id)?.name || "Cơ sở")} · Ghi nhận: ${esc(new Date(item.created_at).toLocaleString("vi-VN"))}${item.occurred_on ? ` · Ngày xảy ra: ${esc(item.occurred_on)}` : ""}${item.category ? ` · Loại: ${esc(item.category)}` : ""}${item.location ? ` · Khu vực: ${esc(item.location)}` : ""}${item.outcome ? ` · Kết quả: ${esc(item.outcome)}` : ""}</small></div>`).join("")}</section>`;
+    ${facilities.length ? `<details class="action-details" data-remember="report-add"><summary>+ Ghi nhận sự cố</summary><form data-form="report" class="form-grid"><label>Cơ sở<select name="facility_id" required>${facilityOptions()}</select></label><label>Mô tả sự cố<input name="description" maxlength="1000" required></label><label>Loại sự cố<input name="category" maxlength="200" placeholder="Ví dụ: chập điện"></label><label>Khu vực xảy ra<input name="location" maxlength="500"></label><label>Ngày xảy ra<input name="occurred_on" type="date"></label><label>Kết quả xử lý<input name="outcome" maxlength="1000"></label><button>Ghi nhận sự cố</button></form></details>` : "<p>Chưa có cơ sở được phép chọn.</p>"}
+    <div class="item-list">${reports.map((item) => `<details class="item-details" data-remember="report-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(item.description)}</strong><small>${esc(facilities.find((facility) => facility.id === item.facility_id)?.name || "Cơ sở")} · Ghi nhận: ${esc(new Date(item.created_at).toLocaleString("vi-VN"))}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
+    <p>${item.occurred_on ? `Ngày xảy ra: ${esc(item.occurred_on)}<br>` : ""}${item.category ? `Loại: ${esc(item.category)}<br>` : ""}${item.location ? `Khu vực: ${esc(item.location)}<br>` : ""}${item.outcome ? `Kết quả: ${esc(item.outcome)}` : ""}${!item.occurred_on && !item.category && !item.location && !item.outcome ? "Chưa có thông tin bổ sung." : ""}</p></details>`).join("") || "<p>Chưa có sự cố được ghi nhận.</p>"}</div></section>`;
 }
 function mapPanel() {
   return `<section class="panel" id="map-panel"><h2>Bản đồ số</h2>
@@ -77,29 +83,34 @@ function csvActions(kind = "", facilityId = "") {
   </div>`;
 }
 function recordsPanel(item) {
-  const sections = Object.entries(kinds).map(([kind, label]) => `<section class="panel"><h3>${label}</h3>
+  const sections = Object.entries(kinds).map(([kind, label]) => `<details class="panel record-details" data-remember="record-${esc(item.id)}-${kind}"><summary>${label} <span class="count-pill">${records.filter((record) => record.facility_id === item.id && record.kind === kind).length}</span></summary>
     ${records.filter((record) => record.facility_id === item.id && record.kind === kind).map((record) => `<div class="entry"><strong>${esc(record.name)}</strong><small>${esc(record.details)}${record.quantity != null ? ` · Số lượng: ${esc(record.quantity)}` : ""}${record.issued_on ? ` · Ngày lập: ${esc(record.issued_on)}` : ""}${record.valid_months ? ` · Thời hạn: ${esc(record.valid_months)} tháng` : ""}${record.expires_on ? ` · Hạn: ${esc(record.expires_on)}` : ""}</small><button class="danger" type="button" data-delete-record="${esc(record.id)}">Xóa</button></div>`).join("")}
     <form data-form="record" data-facility="${esc(item.id)}" data-kind="${kind}"><label>Tên / nội dung<input name="name" maxlength="250" required></label><label>Chi tiết<input name="details" maxlength="1000"></label>${kind === "device" ? `<label>Số lượng<input name="quantity" type="number" min="0" max="1000000" step="1"></label>` : ""}${kind === "document" ? `<label>Ngày lập hồ sơ<input name="issued_on" type="date"></label><label>Thời hạn (tháng, nếu có)<input name="valid_months" type="number" min="1" max="1200" step="1"></label><p>Nếu nhập ngày lập và thời hạn, ngày hết hạn được tính tự động; cần kiểm tra theo hồ sơ thực tế.</p>` : ""}<label>Ngày hết hạn (nếu có)<input name="expires_on" type="date"></label><button>Thêm</button></form>
-    ${profile.role === "admin" ? csvActions(kind, item.id) : ""}</section>`).join("");
-  return `<h2>${esc(item.name)}</h2><p>${esc(item.address)} · ${esc(item.facility_type || "Chưa có loại hình")} · ${esc(item.owner_name || "Chưa có chủ cơ sở")} · ${telephone(item.phone)}</p><button type="button" data-facility-word="${esc(item.id)}">Xuất tổng hợp Word</button><div class="grid">${sections}</div>`;
+    ${profile.role === "admin" ? csvActions(kind, item.id) : ""}</details>`).join("");
+  return `<p>${esc(item.address)} · ${esc(item.facility_type || "Chưa có loại hình")} · ${esc(item.owner_name || "Chưa có chủ cơ sở")} · ${telephone(item.phone)}</p><button type="button" data-facility-word="${esc(item.id)}">Xuất tổng hợp Word</button><div class="record-grid">${sections}</div>`;
 }
 function inspectionsPanel() {
   return `<section class="panel"><h2>Kiểm tra PCCC</h2><p>Biên bản chính thức phải dùng mẫu được cơ quan có thẩm quyền xác nhận; phần ghi kết quả này không thay thế biên bản.</p>
-    ${profile.role === "officer" && facilities.length ? `<form data-form="inspection" class="form-grid"><label>Cơ sở<select name="facility_id" required>${facilityOptions()}</select></label><label>Ngày kiểm tra<input name="inspection_date" type="date" required></label><button>Đăng ký kiểm tra</button></form>` : ""}
-    ${inspections.map((item) => `<div class="entry"><strong>${esc(facilities.find((facility) => facility.id === item.facility_id)?.name || "Cơ sở")} · ${esc(item.inspection_date)}</strong><small>Kết quả: ${esc(item.result || "Chưa cập nhật")}</small>${profile.role === "officer" ? `<form data-form="inspection-result" data-id="${esc(item.id)}"><label>Kết quả<input name="result" maxlength="1000" required></label><button>Cập nhật kết quả</button></form><form data-form="inspection-photo" data-id="${esc(item.id)}"><label>Ảnh biên bản (JPEG/PNG, tối đa 5 MB)<input type="file" accept="image/jpeg,image/png" required></label><button>Tải ảnh lên</button></form>` : ""}
-    ${inspectionAttachments.filter((photo) => photo.inspection_id === item.id).map((photo) => `<button type="button" data-inspection-photo="${esc(photo.id)}">Tải ảnh biên bản · ${esc(new Date(photo.created_at).toLocaleString("vi-VN"))}</button>`).join("")}</div>`).join("")}</section>`;
+    ${profile.role === "officer" && facilities.length ? `<details class="action-details" data-remember="inspection-add"><summary>+ Đăng ký kiểm tra</summary><form data-form="inspection" class="form-grid"><label>Cơ sở<select name="facility_id" required>${facilityOptions()}</select></label><label>Ngày kiểm tra<input name="inspection_date" type="date" required></label><button>Đăng ký kiểm tra</button></form></details>` : ""}
+    <div class="item-list">${inspections.map((item) => `<details class="item-details" data-remember="inspection-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(facilities.find((facility) => facility.id === item.facility_id)?.name || "Cơ sở")} · ${esc(item.inspection_date)}</strong><small>Kết quả: ${esc(item.result || "Chưa cập nhật")}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>${profile.role === "officer" ? `<form data-form="inspection-result" data-id="${esc(item.id)}"><label>Kết quả<input name="result" maxlength="1000" required></label><button>Cập nhật kết quả</button></form><form data-form="inspection-photo" data-id="${esc(item.id)}"><label>Ảnh biên bản (JPEG/PNG, tối đa 5 MB)<input type="file" accept="image/jpeg,image/png" required></label><button>Tải ảnh lên</button></form>` : ""}
+    ${inspectionAttachments.filter((photo) => photo.inspection_id === item.id).map((photo) => `<button type="button" data-inspection-photo="${esc(photo.id)}">Tải ảnh biên bản · ${esc(new Date(photo.created_at).toLocaleString("vi-VN"))}</button>`).join("")}</details>`).join("") || "<p>Chưa có lịch kiểm tra.</p>"}</div></section>`;
 }
-function adminPanel() {
+function facilitiesPanel() {
   return `<section class="panel" id="facility-list"><h2>Danh sách cơ sở (${facilities.length})</h2>
-    ${facilities.map((item) => `<div class="entry"><strong>${esc(item.name)}</strong><small>${esc(item.address)} · ${esc(item.facility_type || "Chưa có loại hình")} · ${esc(item.owner_name || "Chưa có chủ cơ sở")} · ${esc(facilitySafety(item).label)}</small>${telephone(item.phone)}
-      <form data-form="facility-safety" data-id="${esc(item.id)}" class="form-grid"><label>Đánh giá an toàn<select name="safety_status">${safetyOptions(item.safety_status || "unknown")}</select></label><label>Ngày đánh giá<input name="safety_assessed_on" type="date" value="${esc(item.safety_assessed_on || "")}"></label><button>Lưu đánh giá</button></form></div>`).join("")}
-    ${csvActions()}</section><section class="panel"><h2>Thêm cơ sở</h2><form data-form="facility" class="form-grid">
-    <label>Tên cơ sở<input name="name" maxlength="200" required></label><label>Loại hình<input name="facility_type" maxlength="200"></label><label>Chủ cơ sở<input name="owner_name" maxlength="200"></label><label>Số điện thoại<input name="phone" type="tel" maxlength="40"></label><label class="full">Địa chỉ<input name="address" data-coordinate-address maxlength="500" required></label>${coordinateFields()}<button>Thêm cơ sở</button></form></section>
-    <section class="panel"><h2>Sửa địa chỉ cơ sở</h2><p>Sau khi lưu, bản đồ sẽ tìm lại vị trí từ địa chỉ mới.</p>
-    ${facilities.map((item) => `<form data-form="facility-address" data-id="${esc(item.id)}" class="entry"><strong>${esc(item.name)}</strong><label>Địa chỉ<input name="address" data-coordinate-address maxlength="500" required value="${esc(item.address)}"></label>${coordinateFields()}<button>Lưu địa chỉ</button></form>`).join("")}</section>
-    <section class="panel"><h2>Phê duyệt và phân quyền</h2><p>Chủ cơ sở cần được gán đúng cơ sở. Hãy xác minh danh tính trước khi duyệt.</p>
-    ${profiles.filter((item) => item.user_id !== profile.user_id).map((item) => `<div class="entry"><strong>${esc(item.full_name || "Chưa có tên")} · ${esc(item.email)}</strong><small>${item.active ? "Đang hoạt động" : "Chưa kích hoạt"} · ${esc(roleNames[item.role] || item.role)}</small>
-    <form data-form="profile" data-id="${esc(item.user_id)}" class="form-grid"><label>Vai trò<select name="role">${roleOptions(item.role)}</select></label><label>Cơ sở cho chủ cơ sở<select name="facility_id"><option value="">Không gán cơ sở</option>${facilityOptions(item.facility_id)}</select></label><label>Trạng thái<select name="active"><option value="false"${!item.active ? " selected" : ""}>Chưa kích hoạt</option><option value="true"${item.active ? " selected" : ""}>Đang hoạt động</option></select></label><button>Lưu phân quyền</button></form></div>`).join("")}</section>`;
+    ${profile.role === "admin" ? `<details class="action-details" data-remember="facility-add"><summary>+ Thêm cơ sở</summary><form data-form="facility" class="form-grid">
+    <label>Tên cơ sở<input name="name" maxlength="200" required></label><label>Loại hình<input name="facility_type" maxlength="200"></label><label>Chủ cơ sở<input name="owner_name" maxlength="200"></label><label>Số điện thoại<input name="phone" type="tel" maxlength="40"></label><label class="full">Địa chỉ<input name="address" data-coordinate-address maxlength="500" required></label>${coordinateFields()}<button>Thêm cơ sở</button></form></details>
+    <details class="action-details" data-remember="facility-transfer"><summary>Nhập / xuất danh sách</summary>${csvActions()}</details>` : ""}
+    <div class="item-list">${facilities.length ? facilities.map((item) => `<details class="item-details" data-remember="facility-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(item.name)}</strong><small>${esc(item.address)}${profile.role === "admin" ? ` · ${esc(facilitySafety(item).label)}` : ""}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
+    ${profile.role === "admin" ? `<details class="action-details" data-remember="facility-edit-${esc(item.id)}"><summary>Đánh giá an toàn và sửa địa chỉ</summary>
+      <form data-form="facility-safety" data-id="${esc(item.id)}" class="form-grid"><label>Đánh giá an toàn<select name="safety_status">${safetyOptions(item.safety_status || "unknown")}</select></label><label>Ngày đánh giá<input name="safety_assessed_on" type="date" value="${esc(item.safety_assessed_on || "")}"></label><button>Lưu đánh giá</button></form>
+      <form data-form="facility-address" data-id="${esc(item.id)}" class="form-grid"><label>Địa chỉ<input name="address" data-coordinate-address maxlength="500" required value="${esc(item.address)}"></label>${coordinateFields()}<button>Lưu địa chỉ</button></form><p>Sau khi lưu, bản đồ sẽ tìm lại vị trí từ địa chỉ mới.</p></details>` : ""}
+    ${profile.role === "officer" ? `<p>${esc(item.address)}</p>` : recordsPanel(item)}</details>`).join("") : "<p>Chưa có cơ sở được phép xem.</p>"}</div></section>`;
+}
+function approvalsPanel() {
+  const others = profiles.filter((item) => item.user_id !== profile.user_id);
+  return `<section class="panel"><h2>Phê duyệt và phân quyền (${others.length})</h2><p>Chủ cơ sở cần được gán đúng cơ sở. Hãy xác minh danh tính trước khi duyệt.</p>
+    <div class="item-list">${others.map((item) => `<details class="item-details" data-remember="profile-${esc(item.user_id)}"><summary class="item-summary"><span><strong>${esc(item.full_name || "Chưa có tên")} · ${esc(item.email)}</strong><small>${item.active ? "Đang hoạt động" : "Chưa kích hoạt"} · ${esc(roleNames[item.role] || item.role)}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
+    <form data-form="profile" data-id="${esc(item.user_id)}" class="form-grid"><label>Vai trò<select name="role">${roleOptions(item.role)}</select></label><label>Cơ sở cho chủ cơ sở<select name="facility_id"><option value="">Không gán cơ sở</option>${facilityOptions(item.facility_id)}</select></label><label>Trạng thái<select name="active"><option value="false"${!item.active ? " selected" : ""}>Chưa kích hoạt</option><option value="true"${item.active ? " selected" : ""}>Đang hoạt động</option></select></label><button>Lưu phân quyền</button></form></details>`).join("") || "<p>Chưa có tài khoản khác.</p>"}</div></section>`;
 }
 function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);
@@ -141,21 +152,60 @@ function facilityExport(button, kind) {
     rows: facilities.map((item) => [item.name, item.facility_type, item.owner_name, item.phone, item.address]) };
 }
 function render() {
+  const dashboard = document.getElementById("dashboard");
+  const openDetails = new Set([...dashboard.querySelectorAll("details[data-remember][open]")].map((detail) => detail.dataset.remember));
   clearFacilityMap();
+  mapStarted = false;
   document.body.classList.remove("is-guest");
   document.getElementById("login").hidden = true;
   document.getElementById("logout").hidden = false;
-  const dashboard = document.getElementById("dashboard");
   dashboard.hidden = false;
   if (!profile.active || profile.role === "pending") {
     dashboard.innerHTML = `<section class="panel"><h1>Tài khoản đang chờ duyệt</h1><p>Liên hệ quản trị viên. Chưa có quyền truy cập dữ liệu.</p></section>`;
     return;
   }
-  dashboard.innerHTML = `<h1>Xin chào, ${esc(profile.full_name || profile.email)}</h1><p>Vai trò: ${esc(roleNames[profile.role])}</p>
-    ${profile.role === "admin" ? `<nav class="panel menu" aria-label="Danh mục"><a href="#map-panel">Bản đồ</a><a href="#facility-list">Cơ sở</a><a href="#hydrants">Trụ nước</a><a href="#community-points">Điểm chữa cháy</a><a href="#community-equipment">Thiết bị công cộng</a><a href="#community-team">Tổ liên gia</a><a href="#community-officers">Cảnh sát khu vực</a></nav>` : ""}
-    ${mapPanel()}${reportPanel()}${profile.role === "admin" ? `${adminPanel()}${hydrantsPanel(hydrants, esc)}${Object.keys(communityTypes).map((type) => communityPanel(type, community[type], community.points, esc, telephone)).join("")}` : ""}
-    ${profile.role !== "officer" ? facilities.map(recordsPanel).join("") : ""}
-    ${profile.role !== "owner" ? inspectionsPanel() : ""}`;
+  const cards = dashboardCards(profile.role, {
+    facilities: facilities.length, hydrants: hydrants.length, points: community.points.length,
+    equipment: community.equipment.length, team: community.team.length, officers: community.officers.length,
+    reports: reports.length, inspections: inspections.length,
+    profiles: profiles.filter((item) => item.user_id !== profile.user_id).length
+  });
+  dashboard.innerHTML = `<section class="dashboard-welcome"><div><span class="dashboard-eyebrow">KHÁNH HỘI · PCCC</span><h1>Xin chào, ${esc(profile.full_name || profile.email)}</h1><p>${esc(roleNames[profile.role])} · Chọn chức năng để xem chi tiết</p></div></section>
+    <div data-page="overview" id="page-overview"><div class="section-heading"><div><h2>Danh mục quản lý</h2><p>Thông tin được hiển thị theo quyền tài khoản.</p></div></div><div class="dashboard-grid">${cards.map(dashboardCard).join("")}</div></div>
+    <div class="detail-navigation" hidden><button type="button" class="back-button" data-open-page="overview">← Về tổng quan</button></div>
+    <div data-page="map" id="page-map" hidden>${mapPanel()}</div>
+    <div data-page="facilities" id="page-facilities" hidden>${facilitiesPanel()}</div>
+    <div data-page="incidents" id="page-incidents" hidden>${reportPanel()}</div>
+    ${profile.role === "admin" ? `<div data-page="hydrants" id="page-hydrants" hidden>${hydrantsPanel(hydrants, esc)}</div>
+      ${Object.keys(communityTypes).map((type) => `<div data-page="${type}" id="page-${type}" hidden>${communityPanel(type, community[type], community.points, esc, telephone)}</div>`).join("")}
+      <div data-page="approvals" id="page-approvals" hidden>${approvalsPanel()}</div>` : ""}
+    ${profile.role !== "owner" ? `<div data-page="inspections" id="page-inspections" hidden>${inspectionsPanel()}</div>` : ""}`;
+  dashboard.querySelectorAll("details[data-remember]").forEach((detail) => { detail.open = openDetails.has(detail.dataset.remember); });
+  showPage(activePage);
+}
+function showPage(page, focus = false) {
+  const dashboard = document.getElementById("dashboard");
+  const pages = [...dashboard.querySelectorAll("[data-page]")];
+  if (!pages.some((entry) => entry.dataset.page === page)) page = "overview";
+  activePage = page;
+  for (const entry of pages) entry.hidden = entry.dataset.page !== page;
+  dashboard.querySelector(".detail-navigation").hidden = page === "overview";
+  if (page === "map") {
+    if (!mapStarted) {
+      mapStarted = true;
+      void showFacilityMap(facilities, {
+        map: document.getElementById("facility-map"),
+        status: document.getElementById("map-status"),
+        locations: document.getElementById("map-locations")
+      }, records, hydrants);
+    } else {
+      requestAnimationFrame(resizeFacilityMap);
+    }
+  }
+  if (focus) {
+    const heading = pages.find((entry) => entry.dataset.page === page)?.querySelector("h2");
+    if (heading) { heading.tabIndex = -1; heading.focus(); }
+  }
 }
 async function loadAll(query, label) {
   const rows = [];
@@ -197,11 +247,6 @@ async function refresh() {
   community = Object.fromEntries(Object.keys(communityTypes).map((type, index) => [type, data[index + 6]]));
   inspectionAttachments = data[6 + Object.keys(communityTypes).length];
   render();
-  void showFacilityMap(facilities, {
-    map: document.getElementById("facility-map"),
-    status: document.getElementById("map-status"),
-    locations: document.getElementById("map-locations")
-  }, records, hydrants);
 }
 
 document.getElementById("loginForm").addEventListener("submit", async (event) => {
@@ -370,6 +415,11 @@ document.getElementById("dashboard").addEventListener("submit", async (event) =>
   finally { button.disabled = false; }
 });
 document.getElementById("dashboard").addEventListener("click", async (event) => {
+  const navigation = event.target.closest("[data-open-page]");
+  if (navigation) {
+    showPage(navigation.dataset.openPage, true);
+    return;
+  }
   const photoButton = event.target.closest("[data-inspection-photo]");
   if (photoButton) {
     photoButton.disabled = true;

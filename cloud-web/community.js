@@ -58,16 +58,24 @@ function inputs(config, item, points, esc) {
 
 export function communityPanel(type, items, points, esc, telephone) {
   const config = communityTypes[type];
+  const title = (item) => type === "equipment"
+    ? item.name
+    : type === "points" ? item.address : item.full_name;
+  const description = (item) => type === "equipment"
+    ? `${points.find((point) => point.id === item.point_id)?.address || "Chưa có địa chỉ"} · Số lượng: ${item.quantity ?? "Chưa có"}`
+    : type === "team" ? item.address : type === "officers" ? item.area : item.notes;
   return `<section class="panel" id="community-${type}"><h2>${config.title} (${items.length})</h2>
     <p>Chỉ quản trị viên được xem và sửa. Xuất CSV hoặc Excel để lấy tên cột; nhập chỉ thêm mới và không tự xóa dữ liệu.</p>
-    <form data-form="community-add" data-community="${type}" class="form-grid">${inputs(config, {}, points, esc)}<button>Thêm</button></form>
-    <div class="csv-actions">
+    <details class="action-details" data-remember="community-${type}-add"><summary>+ Thêm mục mới</summary>
+    <form data-form="community-add" data-community="${type}" class="form-grid">${inputs(config, {}, points, esc)}<button>Thêm</button></form></details>
+    <details class="action-details" data-remember="community-${type}-transfer"><summary>Nhập / xuất danh sách</summary><div class="csv-actions">
       <button type="button" data-community-export="${type}">Xuất CSV</button><button type="button" data-community-xlsx="${type}">Xuất Excel (.xlsx)</button>
       <form data-form="community-import" data-community="${type}"><label>Nhập CSV hoặc XLSX<input type="file" accept=".csv,.xlsx" required></label><button>Nhập danh sách</button></form>
-    </div>
-    ${items.map((item) => `<div class="entry">${item.phone ? `Liên lạc: ${telephone(item.phone)}` : ""}<form data-form="community-update" data-community="${type}" data-id="${esc(item.id)}" class="form-grid">
+    </div></details>
+    <div class="item-list">${items.length ? items.map((item) => `<details class="item-details" data-remember="community-${type}-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(title(item))}</strong><small>${esc(description(item) || "Nhấn để xem chi tiết")}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
+      ${item.phone ? `<p>Liên lạc: ${telephone(item.phone)}</p>` : ""}<form data-form="community-update" data-community="${type}" data-id="${esc(item.id)}" class="form-grid">
       ${inputs(config, item, points, esc)}<button>Lưu</button></form>
-      <button type="button" class="danger" data-community-delete="${type}" data-id="${esc(item.id)}">Xóa</button></div>`).join("")}</section>`;
+      <button type="button" class="danger" data-community-delete="${type}" data-id="${esc(item.id)}">Xóa</button></details>`).join("") : "<p>Chưa có dữ liệu.</p>"}</div></section>`;
 }
 
 function valueFor(field, value, points, line) {
