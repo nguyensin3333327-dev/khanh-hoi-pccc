@@ -104,13 +104,19 @@ function facilitiesPanel() {
     ${profile.role === "admin" ? `<details class="action-details" data-remember="facility-edit-${esc(item.id)}"><summary>Đánh giá an toàn và sửa địa chỉ</summary>
       <form data-form="facility-safety" data-id="${esc(item.id)}" class="form-grid"><label>Đánh giá an toàn<select name="safety_status">${safetyOptions(item.safety_status || "unknown")}</select></label><label>Ngày đánh giá<input name="safety_assessed_on" type="date" value="${esc(item.safety_assessed_on || "")}"></label><button>Lưu đánh giá</button></form>
       <form data-form="facility-address" data-id="${esc(item.id)}" class="form-grid"><label>Địa chỉ<input name="address" data-coordinate-address maxlength="500" required value="${esc(item.address)}"></label>${coordinateFields()}<button>Lưu địa chỉ</button></form><p>Sau khi lưu, bản đồ sẽ tìm lại vị trí từ địa chỉ mới.</p></details>` : ""}
-    ${profile.role === "officer" ? `<p>${esc(item.address)}</p>` : recordsPanel(item)}</details>`).join("") : "<p>Chưa có cơ sở được phép xem.</p>"}</div></section>`;
+    ${profile.role === "officer" ? `<p>${esc(item.address)}</p>` : recordsPanel(item)}
+    ${profile.role === "admin" ? `<button type="button" class="danger" data-delete-facility="${esc(item.id)}">Xóa cơ sở</button><p>Chỉ có thể xóa khi cơ sở không còn tài khoản, hồ sơ, thiết bị, nhân viên, đội PCCC, kiểm tra hoặc sự cố liên quan.</p>` : ""}</details>`).join("") : "<p>Chưa có cơ sở được phép xem.</p>"}</div></section>`;
+}
+function contactsPanel() {
+  return `<section class="panel"><h2>Số điện thoại chủ cơ sở</h2><p>Chọn cơ sở để xem, gọi hoặc cập nhật thông tin liên lạc. Danh sách gồm cả cơ sở chưa có số điện thoại.</p>
+    <div class="item-list">${facilities.map((item) => `<details class="item-details" data-remember="contact-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(item.name)}</strong><small>${esc(item.owner_name || "Chưa có chủ cơ sở")} · ${esc(item.phone || "Chưa có số điện thoại")}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
+    <p>Liên lạc: ${telephone(item.phone)}</p><form data-form="facility-contact" data-id="${esc(item.id)}" class="form-grid"><label>Chủ cơ sở<input name="owner_name" maxlength="200" value="${esc(item.owner_name)}"></label><label>Số điện thoại<input name="phone" type="tel" maxlength="40" value="${esc(item.phone)}"></label><button>Lưu liên hệ</button></form></details>`).join("") || "<p>Chưa có cơ sở.</p>"}</div></section>`;
 }
 function approvalsPanel() {
   const others = profiles.filter((item) => item.user_id !== profile.user_id);
-  return `<section class="panel"><h2>Phê duyệt và phân quyền (${others.length})</h2><p>Chủ cơ sở cần được gán đúng cơ sở. Hãy xác minh danh tính trước khi duyệt.</p>
-    <div class="item-list">${others.map((item) => `<details class="item-details" data-remember="profile-${esc(item.user_id)}"><summary class="item-summary"><span><strong>${esc(item.full_name || "Chưa có tên")} · ${esc(item.email)}</strong><small>${item.active ? "Đang hoạt động" : "Chưa kích hoạt"} · ${esc(roleNames[item.role] || item.role)}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
-    <form data-form="profile" data-id="${esc(item.user_id)}" class="form-grid"><label>Vai trò<select name="role">${roleOptions(item.role)}</select></label><label>Cơ sở cho chủ cơ sở<select name="facility_id"><option value="">Không gán cơ sở</option>${facilityOptions(item.facility_id)}</select></label><label>Trạng thái<select name="active"><option value="false"${!item.active ? " selected" : ""}>Chưa kích hoạt</option><option value="true"${item.active ? " selected" : ""}>Đang hoạt động</option></select></label><button>Lưu phân quyền</button></form></details>`).join("") || "<p>Chưa có tài khoản khác.</p>"}</div></section>`;
+  return `<section class="panel"><h2>Quản lý tài khoản (${others.length})</h2><p>Duyệt, phân quyền và khóa/mở quyền truy cập dữ liệu. Chủ cơ sở cần được gán đúng cơ sở; hãy xác minh danh tính trước khi duyệt. Không thể tự thay đổi tài khoản đang đăng nhập. Khóa không thu hồi ngay phiên đăng nhập hoặc dữ liệu đã hiển thị trên thiết bị.</p>
+    <div class="item-list">${others.map((item) => `<details class="item-details" data-remember="profile-${esc(item.user_id)}"><summary class="item-summary"><span><strong>${esc(item.full_name || "Chưa có tên")} · ${esc(item.email)}</strong><small>${item.active ? "Đang hoạt động" : item.role === "pending" ? "Chờ duyệt" : "Đã khóa / chưa kích hoạt"} · ${esc(roleNames[item.role] || item.role)}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
+    <form data-form="profile" data-id="${esc(item.user_id)}" class="form-grid"><label>Vai trò<select name="role">${roleOptions(item.role)}</select></label><label>Cơ sở cho chủ cơ sở<select name="facility_id"><option value="">Không gán cơ sở</option>${facilityOptions(item.facility_id)}</select></label><label>Trạng thái<select name="active"><option value="false"${!item.active ? " selected" : ""}>Đã khóa / chưa kích hoạt</option><option value="true"${item.active ? " selected" : ""}>Đang hoạt động</option></select></label><button>Lưu phân quyền</button></form></details>`).join("") || "<p>Chưa có tài khoản khác.</p>"}</div></section>`;
 }
 function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);
@@ -165,7 +171,7 @@ function render() {
     return;
   }
   const cards = dashboardCards(profile.role, {
-    facilities: facilities.length, hydrants: hydrants.length, points: community.points.length,
+    facilities: facilities.length, contacts: facilities.filter((item) => String(item.phone || "").trim()).length, hydrants: hydrants.length, points: community.points.length,
     equipment: community.equipment.length, team: community.team.length, officers: community.officers.length,
     reports: reports.length, inspections: inspections.length,
     profiles: profiles.filter((item) => item.user_id !== profile.user_id).length
@@ -176,7 +182,8 @@ function render() {
     <div data-page="map" id="page-map" hidden>${mapPanel()}</div>
     <div data-page="facilities" id="page-facilities" hidden>${facilitiesPanel()}</div>
     <div data-page="incidents" id="page-incidents" hidden>${reportPanel()}</div>
-    ${profile.role === "admin" ? `<div data-page="hydrants" id="page-hydrants" hidden>${hydrantsPanel(hydrants, esc)}</div>
+    ${profile.role === "admin" ? `<div data-page="contacts" id="page-contacts" hidden>${contactsPanel()}</div>
+      <div data-page="hydrants" id="page-hydrants" hidden>${hydrantsPanel(hydrants, esc)}</div>
       ${Object.keys(communityTypes).map((type) => `<div data-page="${type}" id="page-${type}" hidden>${communityPanel(type, community[type], community.points, esc, telephone)}</div>`).join("")}
       <div data-page="approvals" id="page-approvals" hidden>${approvalsPanel()}</div>` : ""}
     ${profile.role !== "owner" ? `<div data-page="inspections" id="page-inspections" hidden>${inspectionsPanel()}</div>` : ""}`;
@@ -372,6 +379,8 @@ document.getElementById("dashboard").addEventListener("submit", async (event) =>
       checked(await client.from("pccc_facilities").insert(fields));
     } else if (form.dataset.form === "facility-address") {
       checked(await client.from("pccc_facilities").update({ address: fields.address }).eq("id", form.dataset.id).select().single());
+    } else if (form.dataset.form === "facility-contact") {
+      checked(await client.from("pccc_facilities").update({ owner_name: fields.owner_name.trim(), phone: fields.phone.trim() }).eq("id", form.dataset.id).select().single());
     } else if (form.dataset.form === "facility-safety") {
       checked(await client.from("pccc_facilities").update({ safety_status: fields.safety_status, safety_assessed_on: fields.safety_assessed_on || null }).eq("id", form.dataset.id).select().single());
     } else if (form.dataset.form === "record") {
@@ -403,6 +412,7 @@ document.getElementById("dashboard").addEventListener("submit", async (event) =>
     } else if (form.dataset.form === "report") {
       checked(await client.from("pccc_reports").insert({ ...fields, occurred_on: fields.occurred_on || null, reporter_id: profile.user_id }));
     } else if (form.dataset.form === "profile") {
+      if (fields.active === "true" && fields.role === "pending") throw new Error("Phải chọn vai trò trước khi kích hoạt tài khoản.");
       if (fields.active === "true" && fields.role === "owner" && !fields.facility_id) throw new Error("Phải chọn cơ sở trước khi kích hoạt chủ cơ sở.");
       checked(await client.from("pccc_profiles").update({ role: fields.role, active: fields.active === "true", facility_id: fields.role === "owner" ? fields.facility_id || null : null }).eq("user_id", form.dataset.id).select().single());
     } else return;
@@ -418,6 +428,27 @@ document.getElementById("dashboard").addEventListener("click", async (event) => 
   const navigation = event.target.closest("[data-open-page]");
   if (navigation) {
     showPage(navigation.dataset.openPage, true);
+    return;
+  }
+  const facilityDelete = event.target.closest("[data-delete-facility]");
+  if (facilityDelete) {
+    const facility = facilities.find((item) => item.id === facilityDelete.dataset.deleteFacility);
+    if (!facility) { notify("Không tìm thấy cơ sở. Hãy tải lại dữ liệu."); return; }
+    if (!window.confirm(`Xóa cơ sở “${facility.name}”? Chỉ xóa được khi không còn dữ liệu hoặc tài khoản liên quan.`)) return;
+    facilityDelete.disabled = true;
+    let deleted = false;
+    try {
+      const deletedId = checked(await client.rpc("pccc_delete_empty_facility", { p_facility_id: facility.id }));
+      if (deletedId !== facility.id) throw new Error("Không xác nhận được cơ sở đã xóa. Hãy tải lại dữ liệu trước khi thử lại.");
+      deleted = true;
+      await refresh();
+      notify("Đã xóa cơ sở.");
+    } catch (error) {
+      if (deleted) notify(`Đã xóa cơ sở nhưng không tải lại được dữ liệu: ${error.message}. Hãy tải lại trước khi thử lại.`);
+      else if (error.code === "23503") notify("Không thể xóa: cơ sở còn tài khoản hoặc dữ liệu liên quan. Cần xử lý các liên kết theo quy định trước.");
+      else if (error.code === "PGRST202") notify("Chưa thiết lập chức năng xóa an toàn trên cơ sở dữ liệu. Liên hệ quản trị viên.");
+      else notify(`Không xác nhận được việc xóa cơ sở: ${error.message}. Hãy tải lại và kiểm tra trước khi thử lại.`);
+    } finally { facilityDelete.disabled = false; }
     return;
   }
   const photoButton = event.target.closest("[data-inspection-photo]");

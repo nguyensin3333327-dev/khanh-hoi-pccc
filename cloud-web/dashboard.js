@@ -1,6 +1,7 @@
 const icons = {
   map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
   facilities: '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h2m2 0h2M9 14h2m2 0h2m-4 7v-4h2v4"/>',
+  contacts: '<path d="M6 3h3l2 5-2 2c1 2 3 4 5 5l2-2 5 2v3c0 2-1 3-3 3C10 20 4 14 3 6c0-2 1-3 3-3z"/>',
   hydrants: '<path d="M9 21V9a3 3 0 0 1 6 0v12M7 21h10M8 11H5v4h3m8-4h3v4h-3M12 3v3m-2 0h4"/>',
   points: '<path d="M12 22s7-6.1 7-12a7 7 0 0 0-14 0c0 5.9 7 12 7 12z"/><path d="M12 7v6m-3-3h6"/>',
   equipment: '<path d="M9 8h6l1 3v9H8v-9zM10 8V5h4v3m-3-3V3h5m-6 11h4m-2-2v4"/>',
@@ -17,6 +18,7 @@ export function dashboardCards(role, counts) {
     { id: "facilities", label: "Cơ sở", count: counts.facilities, unit: "cơ sở" }
   ];
   if (role === "admin") cards.push(
+    { id: "contacts", label: "Số điện thoại chủ cơ sở", count: counts.contacts, unit: "cơ sở có số" },
     { id: "hydrants", label: "Trụ nước", count: counts.hydrants, unit: "trụ nước" },
     { id: "points", label: "Điểm chữa cháy", count: counts.points, unit: "điểm" },
     { id: "equipment", label: "Thiết bị công cộng", count: counts.equipment, unit: "mục thiết bị" },
@@ -25,7 +27,7 @@ export function dashboardCards(role, counts) {
   );
   cards.push({ id: "incidents", label: "Sự cố", count: counts.reports, unit: "ghi nhận" });
   if (role !== "owner") cards.push({ id: "inspections", label: "Kiểm tra PCCC", count: counts.inspections, unit: "lịch kiểm tra" });
-  if (role === "admin") cards.push({ id: "approvals", label: "Phê duyệt tài khoản", count: counts.profiles, unit: "tài khoản khác" });
+  if (role === "admin") cards.push({ id: "approvals", label: "Quản lý tài khoản", count: counts.profiles, unit: "tài khoản khác" });
   return cards;
 }
 

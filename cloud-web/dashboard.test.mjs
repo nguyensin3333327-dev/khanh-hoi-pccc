@@ -4,12 +4,14 @@ import { dashboardCard, dashboardCards } from "./dashboard.js";
 import { communityPanel } from "./community.js";
 import { hydrantsPanel } from "./hydrants.js";
 
-const counts = { facilities: 2, hydrants: 3, points: 4, equipment: 5, team: 6, officers: 7, reports: 8, inspections: 9, profiles: 10 };
+const counts = { facilities: 2, contacts: 1, hydrants: 3, points: 4, equipment: 5, team: 6, officers: 7, reports: 8, inspections: 9, profiles: 10 };
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 test("dashboard counts use loaded data and respect role-specific sections", () => {
   const admin = dashboardCards("admin", counts);
   assert.equal(admin.find((card) => card.id === "hydrants").count, 3);
+  assert.equal(admin.find((card) => card.id === "contacts").count, 1);
+  assert.equal(admin.find((card) => card.id === "approvals").label, "Quản lý tài khoản");
   assert.equal(admin.find((card) => card.id === "team").count, 6);
   assert.equal(admin.find((card) => card.id === "approvals").count, 10);
   assert.match(dashboardCard(admin.find((card) => card.id === "hydrants")), /3<\/strong>/);

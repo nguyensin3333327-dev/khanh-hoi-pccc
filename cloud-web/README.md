@@ -5,6 +5,8 @@
 ## Những gì đã có
 
 - Sau khi đăng nhập, màn hình tổng quan hiển thị các ô chức năng và số lượng theo quyền tài khoản. Chọn ô để mở danh sách, chọn từng dòng để xem hoặc sửa chi tiết; dùng nút “Về tổng quan” để chuyển danh mục. Nhập/xuất và thêm mới nằm trong các mục có thể mở rộng.
+- Quản trị viên có mục Quản lý tài khoản để duyệt, phân quyền và khóa/mở quyền truy cập dữ liệu, cùng danh bạ số điện thoại chủ cơ sở để xem, gọi hoặc sửa thông tin. Khóa quyền không thu hồi ngay phiên đăng nhập hoặc xóa dữ liệu đã hiển thị trên thiết bị.
+- Chức năng xóa cơ sở chỉ hoạt động sau khi áp dụng `facility-delete.sql`. Quản trị viên chỉ xóa được cơ sở không còn tài khoản, mục hồ sơ/thiết bị/nhân viên/đội PCCC, kiểm tra hoặc sự cố liên quan; dữ liệu liên quan không tự động bị xóa.
 - Đăng nhập và đăng ký qua Supabase Auth; tài khoản mới ở trạng thái chờ duyệt.
 - Quản trị viên duyệt vai trò và gán chủ cơ sở vào một cơ sở. RLS được thiết kế để chủ cơ sở chỉ truy cập dữ liệu cơ sở mình; cán bộ được xem danh mục tên/địa chỉ, tạo lịch và ghi kết quả kiểm tra của mình.
 - Tạo cơ sở, thêm/xóa mục thiết bị, hồ sơ, nhân viên, đội PCCC; ghi nhận sự cố và lịch kiểm tra.
@@ -45,6 +47,8 @@ Nếu thiết bị từng mở bản demo cũ tại cùng tên miền, truy cậ
 `community.sql`, `safety.sql` và `records.sql` bổ sung các danh mục cộng đồng, đánh giá an toàn và trường hồ sơ/sự cố. Phải kiểm thử trên dự án thử nghiệm sau `schema.sql` và áp dụng đúng thứ tự trước khi triển khai giao diện mới. Không chạy lại `schema.sql` trên cơ sở dữ liệu đang dùng. Các danh mục mới chỉ dành cho quản trị viên; xóa một điểm chữa cháy yêu cầu xóa các thiết bị liên kết trước.
 
 `inspection-attachments.sql` tạo bucket Supabase Storage riêng tư và bảng liên kết ảnh kiểm tra. Phải thử cả SQL lẫn quyền tải lên/tải xuống trên một dự án Supabase thử nghiệm riêng; PGlite không mô phỏng API Storage. Nếu tải ảnh thành công nhưng lưu liên kết thất bại, ứng dụng báo lỗi và ảnh có thể còn trong bucket; quản trị viên cần kiểm tra trước khi thử lại.
+
+`facility-delete.sql` thay các khóa ngoại tài khoản và mục cơ sở thành `ON DELETE RESTRICT` và tạo hàm xóa cơ sở cho quản trị viên. Cần sao lưu, thử trên dự án thử nghiệm, đối chiếu tên ràng buộc với cơ sở dữ liệu hiện tại rồi chạy toàn bộ migration trong Supabase SQL Editor trước khi sử dụng chức năng xóa. Các kiểm tra và sự cố đã có khóa ngoại chặn xóa. Nếu không áp dụng migration, nút xóa báo lỗi và không tự xóa theo cách cũ.
 
 ## Cấu hình bản đồ
 
