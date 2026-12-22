@@ -4,6 +4,22 @@ import { geocodeAddress } from "./geocode.js";
 const apiKey = __GEOAPIFY_BROWSER_KEY__;
 const cache = new Map();
 let activeMap;
+let queue = Promise.resolve();
+
+export function lookupAddress(address) {
+  if (!apiKey) return Promise.reject(new Error("Chưa cấu hình khóa Geoapify. Liên hệ quản trị viên"));
+  const key = address.trim();
+  if (!key) return Promise.resolve(null);
+  if (cache.has(key)) return cache.get(key);
+  const request = queue.then(() => geocodeAddress(key, apiKey));
+  queue = request.then(
+    () => new Promise((resolve) => setTimeout(resolve, 250)),
+    () => new Promise((resolve) => setTimeout(resolve, 250))
+  );
+  cache.set(key, request);
+  request.catch(() => { if (cache.get(key) === request) cache.delete(key); });
+  return request;
+}
 
 export function clearFacilityMap() {
   if (activeMap) activeMap.remove();
@@ -37,15 +53,7 @@ export async function showFacilityMap(facilities, elements, records = []) {
     for (const facility of facilities) {
       if (!mapElement.isConnected) return;
       status.textContent = `Đang tìm vị trí: ${found + unresolved}/${facilities.length}`;
-      const addressKey = facility.address.trim();
-      let position;
-      if (cache.has(addressKey)) {
-        position = cache.get(addressKey);
-      } else {
-        position = await geocodeAddress(addressKey, apiKey);
-        cache.set(addressKey, position);
-        await new Promise((resolve) => setTimeout(resolve, 250));
-      }
+      const position = await lookupAddress(facility.address);
       if (!mapElement.isConnected) return;
       const row = document.createElement("div");
       row.className = "entry";
@@ -74,7 +82,7 @@ export async function showFacilityMap(facilities, elements, records = []) {
         }
         L.circleMarker(point, { radius: 8, color: "#ffffff", weight: 2, fillColor: "#606a68", fillOpacity: 1 })
           .bindPopup(content).addTo(map);
-        details.textContent = `${facility.address} · ${position.lat.toFixed(6)}, ${position.lng.toFixed(6)} · Chưa xác minh thực địa`;
+        details.textContent = `${facility.address} · ${position.lat.toFixed(6)}, ${position.lng.toFixed(6)} · Gần đúng, cần xác minh${position.matchedAddress ? ` · Kết quả: ${position.matchedAddress}` : ""}${position.multiple ? " · Có nhiều kết quả" : ""}`;
       } else {
         unresolved++;
         details.textContent = `${facility.address} · Chưa xác định được vị trí chính xác`;

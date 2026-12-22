@@ -6,12 +6,12 @@ export async function geocodeAddress(address, key, fetcher = fetch) {
   if (!response.ok) throw new Error(`Dịch vụ tra cứu trả lỗi ${response.status}`);
   const data = await response.json();
   if (!Array.isArray(data.results)) throw new Error("Dịch vụ tra cứu trả dữ liệu không hợp lệ");
-  if (data.results.length !== 1) return null;
+  if (!data.results.length) return null;
   const result = data.results[0];
   if (result.country_code?.toLowerCase() !== "vn" ||
-      result.result_type !== "building" ||
-      typeof result.rank?.confidence !== "number" || result.rank.confidence < 0.9 ||
+      !["building", "street"].includes(result.result_type) ||
+      typeof result.rank?.confidence !== "number" || result.rank.confidence < 0.5 ||
       !Number.isFinite(result.lat) || !Number.isFinite(result.lon) ||
       result.lat < -90 || result.lat > 90 || result.lon < -180 || result.lon > 180) return null;
-  return { lat: result.lat, lng: result.lon };
+  return { lat: result.lat, lng: result.lon, matchedAddress: result.formatted || "", multiple: data.results.length > 1 };
 }

@@ -3,18 +3,19 @@ import assert from "node:assert/strict";
 import { geocodeAddress } from "./geocode.js";
 
 function result(overrides = {}) {
-  return { country_code: "vn", result_type: "building", rank: { confidence: 1 }, lat: 10.76, lon: 106.70, ...overrides };
+  return { country_code: "vn", result_type: "building", rank: { confidence: 1 }, lat: 10.76, lon: 106.70, formatted: "Test address", ...overrides };
 }
 function responder(results) {
   return async () => ({ ok: true, json: async () => ({ results }) });
 }
 
-test("only maps an unambiguous high-confidence building in Vietnam", async () => {
-  assert.deepEqual(await geocodeAddress("address", "test", responder([result()])), { lat: 10.76, lng: 106.70 });
+test("maps approximate street or building results while flagging multiple matches", async () => {
+  assert.deepEqual(await geocodeAddress("address", "test", responder([result()])), { lat: 10.76, lng: 106.70, matchedAddress: "Test address", multiple: false });
   assert.equal(await geocodeAddress("address", "test", responder([])), null);
-  assert.equal(await geocodeAddress("address", "test", responder([result(), result()])), null);
+  assert.equal((await geocodeAddress("address", "test", responder([result(), result()]))).multiple, true);
   assert.equal(await geocodeAddress("address", "test", responder([result({ rank: { confidence: 0.3 } })])), null);
-  assert.equal(await geocodeAddress("address", "test", responder([result({ result_type: "street" })])), null);
+  assert.ok(await geocodeAddress("address", "test", responder([result({ result_type: "street" })])));
+  assert.equal(await geocodeAddress("address", "test", responder([result({ result_type: "city" })])), null);
   assert.equal(await geocodeAddress("address", "test", responder([result({ country_code: "us" })])), null);
   assert.equal(await geocodeAddress("address", "test", responder([result({ lat: NaN })])), null);
 });

@@ -7,7 +7,7 @@
 - Đăng nhập và đăng ký qua Supabase Auth; tài khoản mới ở trạng thái chờ duyệt.
 - Quản trị viên duyệt vai trò và gán chủ cơ sở vào một cơ sở. RLS được thiết kế để chủ cơ sở chỉ truy cập dữ liệu cơ sở mình; cán bộ được xem danh mục tên/địa chỉ, tạo lịch và ghi kết quả kiểm tra của mình.
 - Tạo cơ sở, thêm/xóa mục thiết bị, hồ sơ, nhân viên, đội PCCC; ghi nhận sự cố và lịch kiểm tra.
-- Bản phát triển hiển thị cơ sở được phép trên OpenStreetMap qua Geoapify. Địa chỉ được gửi tới Geoapify khi mở trang và sau khi lưu để tính tọa độ tạm thời. Địa chỉ không đủ chính xác được đánh dấu chưa xác định và quản trị viên có thể sửa địa chỉ. Tọa độ không được lưu lâu dài; phải xác minh thực địa và không được dùng để điều động.
+- Bản phát triển hiển thị cơ sở được phép trên OpenStreetMap qua Geoapify. Địa chỉ được gửi tới Geoapify khi tra cứu trong biểu mẫu hoặc mở bản đồ để tính tọa độ tạm thời. Tọa độ gần đúng và phải xác minh thực địa; nếu không tìm được, cơ sở vẫn được lưu và quản trị viên có thể sửa địa chỉ. Tọa độ không được lưu lâu dài và không được dùng để điều động.
 
 ## Còn thiếu trước khi dùng thật
 

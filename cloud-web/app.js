@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { clearFacilityMap, showFacilityMap } from "./map.js";
+import { clearFacilityMap, lookupAddress, showFacilityMap } from "./map.js";
 
 const client = createClient(
   "https://giijtgbhcfmguubanexf.supabase.co",
@@ -51,6 +51,11 @@ function mapPanel() {
     <div id="map-status" role="status" aria-live="polite">Đang tải bản đồ...</div>
     <div id="map-locations"></div></section>`;
 }
+function coordinateFields() {
+  return `<label>Vĩ độ (tự động)<input data-latitude readonly></label>
+    <label>Kinh độ (tự động)<input data-longitude readonly></label>
+    <p class="full" data-coordinate-status aria-live="polite">Nhập địa chỉ rồi chuyển sang ô khác để tìm tọa độ. Kết quả chỉ gần đúng và cần xác minh.</p>`;
+}
 function recordsPanel(item) {
   const sections = Object.entries(kinds).map(([kind, label]) => `<section class="panel"><h3>${label}</h3>
     ${records.filter((record) => record.facility_id === item.id && record.kind === kind).map((record) => `<div class="entry"><strong>${esc(record.name)}</strong><small>${esc(record.details)} ${record.expires_on ? `· Hạn: ${esc(record.expires_on)}` : ""}</small><button class="danger" type="button" data-delete-record="${esc(record.id)}">Xóa</button></div>`).join("")}
@@ -64,9 +69,9 @@ function inspectionsPanel() {
 }
 function adminPanel() {
   return `<section class="panel"><h2>Thêm cơ sở</h2><form data-form="facility" class="form-grid">
-    <label>Tên cơ sở<input name="name" maxlength="200" required></label><label>Loại hình<input name="facility_type" maxlength="200"></label><label>Chủ cơ sở<input name="owner_name" maxlength="200"></label><label>Số điện thoại<input name="phone" type="tel" maxlength="40"></label><label class="full">Địa chỉ<input name="address" maxlength="500" required></label><button>Thêm cơ sở</button></form></section>
+    <label>Tên cơ sở<input name="name" maxlength="200" required></label><label>Loại hình<input name="facility_type" maxlength="200"></label><label>Chủ cơ sở<input name="owner_name" maxlength="200"></label><label>Số điện thoại<input name="phone" type="tel" maxlength="40"></label><label class="full">Địa chỉ<input name="address" data-coordinate-address maxlength="500" required></label>${coordinateFields()}<button>Thêm cơ sở</button></form></section>
     <section class="panel"><h2>Sửa địa chỉ cơ sở</h2><p>Sau khi lưu, bản đồ sẽ tìm lại vị trí từ địa chỉ mới.</p>
-    ${facilities.map((item) => `<form data-form="facility-address" data-id="${esc(item.id)}" class="entry"><strong>${esc(item.name)}</strong><label>Địa chỉ<input name="address" maxlength="500" required value="${esc(item.address)}"></label><button>Lưu địa chỉ</button></form>`).join("")}</section>
+    ${facilities.map((item) => `<form data-form="facility-address" data-id="${esc(item.id)}" class="entry"><strong>${esc(item.name)}</strong><label>Địa chỉ<input name="address" data-coordinate-address maxlength="500" required value="${esc(item.address)}"></label>${coordinateFields()}<button>Lưu địa chỉ</button></form>`).join("")}</section>
     <section class="panel"><h2>Phê duyệt và phân quyền</h2><p>Chủ cơ sở cần được gán đúng cơ sở. Hãy xác minh danh tính trước khi duyệt.</p>
     ${profiles.filter((item) => item.user_id !== profile.user_id).map((item) => `<div class="entry"><strong>${esc(item.full_name || "Chưa có tên")} · ${esc(item.email)}</strong><small>${item.active ? "Đang hoạt động" : "Chưa kích hoạt"} · ${esc(roleNames[item.role] || item.role)}</small>
     <form data-form="profile" data-id="${esc(item.user_id)}" class="form-grid"><label>Vai trò<select name="role">${roleOptions(item.role)}</select></label><label>Cơ sở cho chủ cơ sở<select name="facility_id"><option value="">Không gán cơ sở</option>${facilityOptions(item.facility_id)}</select></label><label>Trạng thái<select name="active"><option value="false"${!item.active ? " selected" : ""}>Chưa kích hoạt</option><option value="true"${item.active ? " selected" : ""}>Đang hoạt động</option></select></label><button>Lưu phân quyền</button></form></div>`).join("")}</section>`;
@@ -140,6 +145,39 @@ document.getElementById("signupForm").addEventListener("submit", async (event) =
 document.getElementById("logout").addEventListener("click", async () => {
   try { checked(await client.auth.signOut()); showLogin(); notify("Đã đăng xuất."); }
   catch (error) { notify(`Không đăng xuất được: ${error.message}`); }
+});
+document.getElementById("dashboard").addEventListener("input", (event) => {
+  const field = event.target;
+  if (!field.matches("[data-coordinate-address]")) return;
+  const form = field.form;
+  form.querySelector("[data-latitude]").value = "";
+  form.querySelector("[data-longitude]").value = "";
+  form.querySelector("[data-coordinate-status]").textContent = "Chuyển sang ô khác để tìm tọa độ.";
+});
+document.getElementById("dashboard").addEventListener("change", async (event) => {
+  const field = event.target;
+  if (!field.matches("[data-coordinate-address]")) return;
+  const form = field.form;
+  const address = field.value.trim();
+  const status = form.querySelector("[data-coordinate-status]");
+  if (!address) return;
+  status.textContent = "Đang tìm tọa độ...";
+  try {
+    const position = await lookupAddress(address);
+    if (!field.isConnected || field.value.trim() !== address) return;
+    if (!position) {
+      status.textContent = "Chưa tìm được tọa độ phù hợp. Vẫn có thể lưu và sửa địa chỉ sau.";
+      return;
+    }
+    form.querySelector("[data-latitude]").value = position.lat.toFixed(6);
+    form.querySelector("[data-longitude]").value = position.lng.toFixed(6);
+    status.textContent = `Tọa độ gần đúng, cần xác minh thực địa${position.matchedAddress ? ` · Kết quả: ${position.matchedAddress}` : ""}${position.multiple ? " · Có nhiều kết quả" : ""}.`;
+  } catch (error) {
+    console.error("Không thể tìm tọa độ:", error);
+    if (field.isConnected && field.value.trim() === address) {
+      status.textContent = `Không tìm được tọa độ: ${error.message}. Vẫn có thể lưu và thử lại sau.`;
+    }
+  }
 });
 document.getElementById("dashboard").addEventListener("submit", async (event) => {
   event.preventDefault();
