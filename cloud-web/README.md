@@ -7,12 +7,17 @@
 - Đăng nhập và đăng ký qua Supabase Auth; tài khoản mới ở trạng thái chờ duyệt.
 - Quản trị viên duyệt vai trò và gán chủ cơ sở vào một cơ sở. RLS được thiết kế để chủ cơ sở chỉ truy cập dữ liệu cơ sở mình; cán bộ được xem danh mục tên/địa chỉ, tạo lịch và ghi kết quả kiểm tra của mình.
 - Tạo cơ sở, thêm/xóa mục thiết bị, hồ sơ, nhân viên, đội PCCC; ghi nhận sự cố và lịch kiểm tra.
-- Quản trị viên có thể nhập/xuất danh sách cơ sở và từng danh mục thiết bị/hồ sơ/nhân viên/đội PCCC bằng CSV UTF-8 tương thích Excel. Nhập tối đa 500 dòng/tệp; tên và địa chỉ cơ sở là bắt buộc, trường còn lại có thể để trống. Nhập chỉ thêm mới, không cập nhật hoặc xóa dữ liệu đang có.
+- Đang phát triển số lượng thiết bị, ngày lập và thời hạn hồ sơ theo tháng, và các trường loại/khu vực/ngày/kết quả sự cố. Ngày hết hạn từ thời hạn được tính theo tháng lịch và phải đối chiếu hồ sơ thực tế.
+- Quản trị viên có thể nhập/xuất danh sách cơ sở và từng danh mục thiết bị/hồ sơ/nhân viên/đội PCCC bằng CSV UTF-8 hoặc XLSX. Nhập tối đa 500 dòng/tệp, 20 cột và 1 MB; tên và địa chỉ cơ sở là bắt buộc, trường còn lại có thể để trống. Nhập chỉ thêm mới, không cập nhật hoặc xóa dữ liệu đang có. Khi nhập Excel, cột số điện thoại phải được định dạng văn bản để giữ số 0 đầu.
+- Đang phát triển danh sách trụ nước cho quản trị viên: thêm, sửa, xóa, nhập/xuất CSV và ghi nhận tình trạng chưa xác minh/còn hoạt động/không hoạt động. Bản đồ tra cứu địa chỉ trụ nước qua Geoapify; tọa độ gần đúng và cần xác minh.
+- Đang phát triển danh sách điểm chữa cháy công cộng, thiết bị của từng điểm, tổ liên gia và cảnh sát khu vực cho quản trị viên; có nhập/xuất CSV hoặc XLSX riêng từng loại. Thiết bị nhập bằng địa chỉ của một điểm đã có và địa chỉ đó phải duy nhất.
+- Đang phát triển phân loại cơ sở xanh/vàng/đỏ trên bản đồ dựa trên đánh giá quản trị viên nhập, không tự động xác định mức an toàn. Cơ sở chưa được đánh giá có dấu xám.
+- Đang phát triển xuất tổng hợp thông tin cơ sở thành Word; tài liệu này không phải biên bản kiểm tra chính thức. Cán bộ kiểm tra có thể tải ảnh JPEG/PNG biên bản lên kho riêng tư; quản trị viên và cán bộ tạo lịch có thể tải ảnh tương ứng.
 - Bản phát triển hiển thị cơ sở được phép trên OpenStreetMap qua Geoapify. Địa chỉ được gửi tới Geoapify khi tra cứu trong biểu mẫu hoặc mở bản đồ để tính tọa độ tạm thời. Tọa độ gần đúng và phải xác minh thực địa; nếu không tìm được, cơ sở vẫn được lưu và quản trị viên có thể sửa địa chỉ. Tọa độ không được lưu lâu dài và không được dùng để điều động.
 
 ## Còn thiếu trước khi dùng thật
 
-Chưa có trụ nước, điểm chữa cháy công cộng, tổ liên gia, danh bạ cảnh sát khu vực, xuất Word/XLSX, ảnh biên bản, mẫu kiểm tra chính thức, định tuyến xe chữa cháy, ghi nhật ký kiểm toán, hoặc quy trình sao lưu/khôi phục toàn bộ đã kiểm chứng. Bản đồ chưa phân loại an toàn xanh/vàng/đỏ. MFA chưa được bật trên hệ thống đang chạy. Chưa có gói cài đặt native. Mật khẩu, khôi phục tài khoản, xác nhận email và chính sách chống lạm dụng phụ thuộc cấu hình Supabase. Tên và hình nhận diện cần được cơ quan có thẩm quyền cho phép.
+Chưa có mẫu kiểm tra chính thức, định tuyến xe chữa cháy, ghi nhật ký kiểm toán, hoặc quy trình sao lưu/khôi phục toàn bộ đã kiểm chứng. MFA chưa được bật trên hệ thống đang chạy. Chưa có gói cài đặt native. Mật khẩu, khôi phục tài khoản, xác nhận email và chính sách chống lạm dụng phụ thuộc cấu hình Supabase. Tên và hình nhận diện cần được cơ quan có thẩm quyền cho phép.
 
 Trước khi vận hành phải có hạ tầng được cơ quan phê duyệt; kiểm thử độc lập trên chính dự án Supabase và tên miền triển khai, bao gồm chính sách RLS, quyền tài khoản và khóa, MFA, thời hạn phiên, cơ chế cấp/thu hồi tài khoản, bảo vệ dữ liệu, ghi nhật ký, sao lưu/khôi phục, cảnh báo, quy trình 114 và diễn tập. Không dùng mã nguồn này để thay thế quy trình tiếp nhận, xử lý khẩn cấp.
 
@@ -33,6 +38,12 @@ Nếu thiết bị từng mở bản demo cũ tại cùng tên miền, truy cậ
 Đối với Cloudflare Workers Builds: kết nối repository, chọn nhánh `main`, đặt **Root directory** là `cloud-web`, **Build command** là `npm ci && npm run build`, và **Deploy command** là `npx wrangler deploy`. Tệp `.node-version` chọn Node.js 22 cho quá trình build. Tạo Worker mới, không kết nối hoặc ghi đè Worker của ứng dụng an ninh hiện có.
 
 `schema.sql` là migration **chỉ áp dụng một lần trên dự án Supabase riêng, mới**. Đọc và kiểm tra trước khi thực thi; không chạy trên dự án hiện có. Nó tạo bảng và chính sách RLS, sao chép các tài khoản Auth đã có thành hồ sơ chờ duyệt, đồng thời tạo hồ sơ chờ cho tài khoản mới. Kiểm thử đi kèm chạy trên PGlite, không thay thế kiểm thử trên Supabase thật.
+
+`hydrants.sql` là migration bổ sung cho danh sách trụ nước. Chỉ thử trên dự án thử nghiệm riêng sau `schema.sql`; chưa chạy trên cơ sở dữ liệu đang dùng. Mã giao diện cần migration này trước khi triển khai, nếu không tài khoản quản trị không tải được dữ liệu. Trước khi áp dụng vào môi trường đang dùng phải xem xét migration, kiểm tra phân quyền trên Supabase thật và xác minh bản sao lưu/khôi phục.
+
+`community.sql`, `safety.sql` và `records.sql` bổ sung các danh mục cộng đồng, đánh giá an toàn và trường hồ sơ/sự cố. Phải kiểm thử trên dự án thử nghiệm sau `schema.sql` và áp dụng đúng thứ tự trước khi triển khai giao diện mới. Không chạy lại `schema.sql` trên cơ sở dữ liệu đang dùng. Các danh mục mới chỉ dành cho quản trị viên; xóa một điểm chữa cháy yêu cầu xóa các thiết bị liên kết trước.
+
+`inspection-attachments.sql` tạo bucket Supabase Storage riêng tư và bảng liên kết ảnh kiểm tra. Phải thử cả SQL lẫn quyền tải lên/tải xuống trên một dự án Supabase thử nghiệm riêng; PGlite không mô phỏng API Storage. Nếu tải ảnh thành công nhưng lưu liên kết thất bại, ứng dụng báo lỗi và ảnh có thể còn trong bucket; quản trị viên cần kiểm tra trước khi thử lại.
 
 ## Cấu hình bản đồ
 
