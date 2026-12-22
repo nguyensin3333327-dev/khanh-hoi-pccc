@@ -26,6 +26,8 @@ npm run build
 
 Kết quả tĩnh nằm trong `dist/`; `wrangler.jsonc` cấu hình Cloudflare Workers Static Assets dùng thư mục này. `_headers` chứa chính sách trình duyệt cho tên miền Supabase đã cấu hình; cần xác minh các header sau khi triển khai. URL và publishable key trong `app.js` là thông tin phía trình duyệt; không đưa `service_role`, secret key hoặc mật khẩu vào mã nguồn.
 
+Nếu thiết bị từng mở bản demo cũ tại cùng tên miền, truy cập trang mới kèm tham số `?v=20261222` một lần. Trang mới gỡ đăng ký service worker cũ của ứng dụng mà không xóa dữ liệu `localStorage` hoặc bộ nhớ cache; các tệp mới dùng tên riêng để tránh tải nhầm mã cũ.
+
 Đối với Cloudflare Workers Builds: kết nối repository, chọn nhánh `main`, đặt **Root directory** là `cloud-web`, **Build command** là `npm ci && npm run build`, và **Deploy command** là `npx wrangler deploy`. Tệp `.node-version` chọn Node.js 22 cho quá trình build. Tạo Worker mới, không kết nối hoặc ghi đè Worker của ứng dụng an ninh hiện có.
 
 `schema.sql` là migration **chỉ áp dụng một lần trên dự án Supabase riêng, mới**. Đọc và kiểm tra trước khi thực thi; không chạy trên dự án hiện có. Nó tạo bảng và chính sách RLS, sao chép các tài khoản Auth đã có thành hồ sơ chờ duyệt, đồng thời tạo hồ sơ chờ cho tài khoản mới. Kiểm thử đi kèm chạy trên PGlite, không thay thế kiểm thử trên Supabase thật.
