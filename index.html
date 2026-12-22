@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102f4b">
+    <meta name="description" content="Bản mẫu quản lý an toàn phòng cháy chữa cháy phường Khánh Hội">
+    <title>Khánh Hội - PCCC</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#" aria-label="Khánh Hội - PCCC">
+          <img src="icon.svg" alt="">
+          <span><strong>KHÁNH HỘI</strong><small>QUẢN LÝ PCCC</small></span>
+        </a>
+        <div class="nav-caption">TỔNG QUAN</div>
+        <nav class="navigation" aria-label="Điều hướng chính">
+          <button class="nav-item active" data-page="map"><span class="nav-icon">⌖</span>Bản đồ số</button>
+          <button class="nav-item" data-page="establishments"><span class="nav-icon">▦</span>Cơ sở</button>
+          <button class="nav-item" data-page="hydrants"><span class="nav-icon">◉</span>Trụ nước</button>
+          <button class="nav-item" data-page="publicPoints"><span class="nav-icon">✚</span>Điểm chữa cháy công cộng</button>
+          <button class="nav-item" data-page="groups"><span class="nav-icon">♧</span>Tổ liên gia PCCC</button>
+          <button class="nav-item" data-page="officers"><span class="nav-icon">♙</span>Cảnh sát khu vực</button>
+          <button class="nav-item" data-page="checks"><span class="nav-icon">☷</span>Kiểm tra PCCC</button>
+          <button class="nav-item" data-page="fireAlerts"><span class="nav-icon">⚑</span>Cảnh báo cháy <span class="nav-counter hidden" id="alertCount"></span></button>
+          <button class="nav-item" data-page="accounts"><span class="nav-icon">♧</span>Tài khoản</button>
+        </nav>
+        <div class="sidebar-footer">
+          <div class="privacy-dot"></div>
+          <div><strong>Chế độ bản mẫu</strong><small>Dữ liệu lưu trên thiết bị này</small></div>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <button class="mobile-menu" id="mobileMenu" aria-label="Mở menu">☰</button>
+          <div class="crumb">Quản lý địa bàn <span>/</span> <strong id="breadcrumb">Bản đồ số</strong></div>
+          <div class="top-actions">
+            <label class="role-picker">Vai trò demo
+              <select id="rolePicker" aria-label="Chọn vai trò demo">
+                <option>Quản trị phường</option>
+                <option>Chủ cơ sở</option>
+                <option>Cán bộ kiểm tra</option>
+              </select>
+            </label>
+            <div class="avatar">KH</div>
+          </div>
+        </header>
+        <div class="demo-banner">
+          <span class="banner-mark">!</span>
+          <span><strong>BẢN MẪU — KHÔNG DÙNG ĐIỀU PHỐI THẬT.</strong> Dữ liệu là giả lập; báo sự cố không gửi đến cơ quan chức năng.</span>
+          <button id="dismissBanner" aria-label="Đóng thông báo">×</button>
+        </div>
+        <section class="content" id="content" aria-live="polite"></section>
+      </main>
+    </div>
+    <dialog id="recordDialog" class="record-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Đóng">×</button></form>
+      <div id="dialogContent"></div>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+    <script>
+      if ("serviceWorker" in navigator && location.protocol !== "file:") {
+        window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {}));
+      }
+    </script>
+  </body>
+</html>
