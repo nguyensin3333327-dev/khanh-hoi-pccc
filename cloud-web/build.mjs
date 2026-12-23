@@ -11,6 +11,7 @@ await Promise.all([
   copyFile("manifest.webmanifest", "dist/manifest.webmanifest"),
   copyFile("pwa-register.js", "dist/pwa-register.js"),
   copyFile("pwa-service-worker.js", "dist/pwa-service-worker.js"),
+  copyFile("pccc-catalog.js", "dist/pccc-catalog.js"),
   copyFile("app-icon-180.png", "dist/app-icon-180.png"),
   copyFile("app-icon-192.png", "dist/app-icon-192.png"),
   copyFile("app-icon-512.png", "dist/app-icon-512.png"),

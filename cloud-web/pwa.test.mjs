@@ -50,6 +50,7 @@ test("PWA service worker caches only same-origin static app files, never user or
   await installWait;
   assert.ok(cache.paths.includes("/cloud-app.js"));
   assert.ok(cache.paths.includes("/manifest.webmanifest"));
+  assert.ok(cache.paths.includes("/pccc-catalog.js"));
   assert.ok(!cache.paths.some((path) => path.includes("supabase") || path.includes("rest/v1")));
 
   let responsePromise;

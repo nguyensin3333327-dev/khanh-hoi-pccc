@@ -13,9 +13,10 @@ function options(selected) {
 }
 
 function fields(item, esc) {
-  return `<label>Địa chỉ<input name="address" maxlength="500" required value="${esc(item.address)}"></label>
+  return `<label>Địa chỉ<input name="address" data-coordinate-address maxlength="500" required value="${esc(item.address)}"></label>
     <label>Tình trạng<select name="status">${options(item.status)}</select></label>
-    <label>Ghi chú<input name="notes" maxlength="1000" value="${esc(item.notes)}"></label>`;
+    <label>Ghi chú<input name="notes" maxlength="1000" value="${esc(item.notes)}"></label>
+    <p class="full" data-coordinate-status aria-live="polite">Tra cứu địa chỉ với Geoapify. Vị trí chỉ hiển thị trên bản đồ và cần xác minh thực địa.</p>`;
 }
 
 export function hydrantsPanel(items, esc) {

@@ -8,6 +8,7 @@ import { communityTypes, communityPanel, communityCsv, communityFormFields, pars
 import { facilityExpirySafety, safetyOptions } from "./safety.js";
 import { calculateExpiry } from "./records.js";
 import { facilityDocumentBlob, readSpreadsheet, spreadsheetBlob } from "./office.js";
+import { catalogOptions, deviceTypes, documentTypes } from "./pccc-catalog.js";
 
 const client = createClient(
   "https://giijtgbhcfmguubanexf.supabase.co",
@@ -23,7 +24,8 @@ let inspectionAttachments = [];
 let reports = [];
 let profiles = [];
 let hydrants = [];
-let community = { points: [], equipment: [], team: [], officers: [] };
+let community = { points: [], equipment: [], team: [], fire_teams: [], fire_team_equipment: [], officers: [] };
+let recordAttachments = [];
 let activePage = "overview";
 let mapStarted = false;
 
@@ -68,7 +70,7 @@ function reportPanel() {
 function mapPanel() {
   return `<section class="panel" id="map-panel"><h2>Bản đồ số</h2>
     <div class="map-legend" aria-label="Chú giải bản đồ"><span><i class="legend-dot status-safe"></i>An toàn theo dữ liệu</span><span><i class="legend-dot status-warning"></i>Hết hạn trong 30 ngày / cảnh báo</span><span><i class="legend-dot status-unsafe"></i>Quá hạn / mất an toàn</span><span><i class="legend-dot status-unknown"></i>Chưa đủ dữ liệu/quyền xem</span><span><i class="legend-dot status-hydrant"></i>Trụ nước</span></div>
-    <p>Màu được tính từ danh mục thiết bị và đánh giá quản trị viên đã nhập; dữ liệu thiếu hoặc chưa cập nhật có thể làm kết quả không chính xác. Địa chỉ được gửi tới Geoapify để tìm vị trí. Tọa độ gần đúng, cần xác minh thực địa; không dùng để điều động.</p>
+    <p>Màu được tính từ danh mục thiết bị và đánh giá quản trị viên đã nhập; dữ liệu thiếu hoặc chưa cập nhật có thể làm kết quả không chính xác. Địa chỉ được gửi tới Geoapify để tìm vị trí. Tọa độ chỉ dùng tạm thời để hiển thị, có thể không đúng cửa/cổng; cần xác minh thực địa, không dùng để điều động.</p>
     <div id="facility-map" class="facility-map" aria-label="Bản đồ cơ sở"></div>
     <div id="map-status" role="status" aria-live="polite">Đang tải bản đồ...</div>
     <div id="map-locations"></div></section>`;
@@ -92,14 +94,12 @@ function safetyOverviewPanel() {
           const assessment = facilityExpirySafety(facility, records);
           const devices = status === "safe" ? [] : status === "unsafe" ? assessment.expiredDevices : assessment.expiringDevices;
           const manualOnly = status !== "safe" && !devices.length;
-          return `<div class="safety-facility"><button type="button" class="safety-facility-link" data-jump-facility="${esc(facility.id)}"><strong>${esc(facility.name)}</strong><span>${esc(facility.address)}</span></button>${devices.map((device) => `<small>${esc(device.name)}${device.quantity != null ? ` · SL ${esc(device.quantity)}` : ""} · ${device.daysRemaining < 0 ? `Quá hạn ${Math.abs(device.daysRemaining)} ngày (${esc(device.expires_on)})` : `Còn ${device.daysRemaining} ngày (${esc(device.expires_on)})`}</small>`).join("")}${assessment.undatedDevices.length ? `<small class="safety-undated">Chưa nhập ngày hết hạn: ${assessment.undatedDevices.map((device) => esc(device.name)).join(", ")}</small>` : ""}${manualOnly ? `<small>Đánh giá cần khắc phục: ${esc(assessment.label)} · Kiểm tra danh mục thiết bị và xác minh thực địa.</small>` : ""}</div>`;
+          return `<div class="safety-facility"><button type="button" class="safety-facility-link" data-jump-facility="${esc(facility.id)}"><strong>${esc(facility.name)}</strong><span>${esc(facility.address)}</span></button>${devices.map((device) => `<small>${device.device_type ? `${esc(device.device_type)} · ` : ""}${esc(device.name)}${device.quantity != null ? ` · SL ${esc(device.quantity)}` : ""} · ${device.daysRemaining < 0 ? `Quá hạn ${Math.abs(device.daysRemaining)} ngày (${esc(device.expires_on)})` : `Còn ${device.daysRemaining} ngày (${esc(device.expires_on)})`}</small>`).join("")}${assessment.undatedDevices.length ? `<small class="safety-undated">Chưa nhập ngày hết hạn: ${assessment.undatedDevices.map((device) => `${device.device_type ? `${esc(device.device_type)} · ` : ""}${esc(device.name)}`).join(", ")}</small>` : ""}${manualOnly ? `<small>Đánh giá cần khắc phục: ${esc(assessment.label)} · Kiểm tra danh mục thiết bị và xác minh thực địa.</small>` : ""}</div>`;
         }).join("") : `<p class="safety-empty">Chưa có cơ sở trong nhóm này.</p>`}</div></article>`;
     }).join("")}</div></section>`;
 }
-function coordinateFields() {
-  return `<label>Vĩ độ (tự động)<input data-latitude readonly></label>
-    <label>Kinh độ (tự động)<input data-longitude readonly></label>
-    <p class="full" data-coordinate-status aria-live="polite">Nhập địa chỉ rồi chuyển sang ô khác để tìm tọa độ. Kết quả chỉ gần đúng và cần xác minh.</p>`;
+function coordinateFields(item = {}) {
+  return `<p class="full" data-coordinate-status aria-live="polite">Nhập địa chỉ để tra cứu với Geoapify và hiển thị trên bản đồ. Xác minh thực địa trước khi sử dụng.</p>`;
 }
 function csvActions(kind = "", facilityId = "") {
   return `<div class="csv-actions">
@@ -109,26 +109,41 @@ function csvActions(kind = "", facilityId = "") {
 }
 function recordsPanel(item) {
   const sections = Object.entries(kinds).map(([kind, label]) => `<details class="panel record-details" data-remember="record-${esc(item.id)}-${kind}"><summary>${label} <span class="count-pill">${records.filter((record) => record.facility_id === item.id && record.kind === kind).length}</span></summary>
-    ${records.filter((record) => record.facility_id === item.id && record.kind === kind).map((record) => `<div class="entry"><strong>${esc(record.name)}</strong><small>${esc(record.details)}${record.quantity != null ? ` · Số lượng: ${esc(record.quantity)}` : ""}${record.issued_on ? ` · Ngày lập: ${esc(record.issued_on)}` : ""}${record.valid_months ? ` · Thời hạn: ${esc(record.valid_months)} tháng` : ""}${record.expires_on ? ` · Hạn: ${esc(record.expires_on)}` : ""}</small><button class="danger" type="button" data-delete-record="${esc(record.id)}">Xóa</button></div>`).join("")}
-    <form data-form="record" data-facility="${esc(item.id)}" data-kind="${kind}"><label>Tên / nội dung<input name="name" maxlength="250" required></label><label>Chi tiết<input name="details" maxlength="1000"></label>${kind === "device" ? `<label>Số lượng<input name="quantity" type="number" min="0" max="1000000" step="1"></label>` : ""}${kind === "document" ? `<label>Ngày lập hồ sơ<input name="issued_on" type="date"></label><label>Thời hạn (tháng, nếu có)<input name="valid_months" type="number" min="1" max="1200" step="1"></label><p>Nếu nhập ngày lập và thời hạn, ngày hết hạn được tính tự động; cần kiểm tra theo hồ sơ thực tế.</p>` : ""}<label>Ngày hết hạn (nếu có)<input name="expires_on" type="date"></label><button>Thêm</button></form>
+    ${records.filter((record) => record.facility_id === item.id && record.kind === kind).map((record) => `<div class="entry"><strong>${esc(record.name)}</strong><small>${esc(record.details)}${record.device_type ? ` · Loại: ${esc(record.device_type)}` : ""}${record.document_type ? ` · Hồ sơ: ${esc(documentTypes.find(([value]) => value === record.document_type)?.[1] || record.document_type)}` : ""}${record.quantity != null ? ` · Số lượng: ${esc(record.quantity)}` : ""}${record.issued_on ? ` · Ngày lập: ${esc(record.issued_on)}` : ""}${record.valid_months ? ` · Thời hạn: ${esc(record.valid_months)} tháng` : ""}${kind === "document" ? ` · ${record.has_expiry ? "Có thời hạn" : "Không thời hạn"}` : ""}${record.expires_on ? ` · Hạn: ${esc(record.expires_on)}` : ""}</small>
+    ${recordAttachments.filter((photo) => photo.record_id === record.id).map((photo) => `<button type="button" data-record-photo="${esc(photo.id)}">Tải ảnh hồ sơ · ${esc(new Date(photo.created_at).toLocaleDateString("vi-VN"))}</button>`).join("")}
+    ${kind === "document" && ["admin", "owner"].includes(profile.role) ? `<form data-form="record-photo" data-record-id="${esc(record.id)}"><label>Ảnh minh chứng (JPEG/PNG, tối đa 5 MB)<input type="file" accept="image/jpeg,image/png" required></label><button>Tải ảnh minh chứng</button></form>` : ""}
+    <button class="danger" type="button" data-delete-record="${esc(record.id)}">Xóa</button></div>`).join("")}
+    ${kind === "document" ? `<p>Quản lý loại hồ sơ và thời hạn để đối chiếu. PC01/PC02/PC04 là mục phân loại tham khảo, không phải tệp mẫu hoặc biên bản chính thức; xác nhận biểu mẫu hiện hành trước khi dùng.</p>` : ""}
+    ${kind === "device" ? `<p>Danh mục loại thiết bị gợi ý, không phải danh mục kỹ thuật đầy đủ. Nhập hạn theo nhãn, kiểm định và hồ sơ thực tế.</p>` : ""}
+    <form data-form="record" data-facility="${esc(item.id)}" data-kind="${kind}"><label>${kind === "document" ? "Tên hồ sơ" : kind === "device" ? "Tên / model thiết bị" : "Tên / nội dung"}<input name="name" maxlength="250" required></label>
+    ${kind === "device" ? `<label>Loại thiết bị<input name="device_type" list="pccc-device-types" maxlength="100" placeholder="Chọn hoặc nhập loại thiết bị" required></label>` : ""}
+    ${kind === "document" ? `<label>Loại hồ sơ<select name="document_type" required>${catalogOptions(documentTypes, "", true)}</select></label>` : ""}
+    <label>Chi tiết<input name="details" maxlength="1000"></label>${kind === "device" ? `<label>Số lượng<input name="quantity" type="number" min="0" max="1000000" step="1"></label>` : ""}
+    ${kind === "document" ? `<label>Ngày lập hồ sơ<input name="issued_on" type="date"></label><label>Tình trạng thời hạn<select name="has_expiry"><option value="false">Không có thời hạn</option><option value="true">Có thời hạn</option></select></label><label>Thời hạn (tháng, nếu có)<input name="valid_months" type="number" min="1" max="1200" step="1" disabled></label><p>Nếu có thời hạn, nhập ngày hết hạn hoặc ngày lập và thời hạn để tính tự động. Đối chiếu với hồ sơ gốc.</p>` : ""}
+    <label>Ngày hết hạn${kind === "document" ? "" : " (nếu có)"}<input name="expires_on" type="date"${kind === "document" ? " disabled" : ""}></label><button>Thêm</button></form>
     ${profile.role === "admin" ? csvActions(kind, item.id) : ""}</details>`).join("");
   return `<p>${esc(item.address)} · ${esc(item.facility_type || "Chưa có loại hình")} · ${esc(item.owner_name || "Chưa có chủ cơ sở")} · ${telephone(item.phone)}</p><button type="button" data-facility-word="${esc(item.id)}">Xuất tổng hợp Word</button><div class="record-grid">${sections}</div>`;
 }
 function inspectionsPanel() {
-  return `<section class="panel"><h2>Kiểm tra PCCC</h2><p>Biên bản chính thức phải dùng mẫu được cơ quan có thẩm quyền xác nhận; phần ghi kết quả này không thay thế biên bản.</p>
+  return `<section class="panel"><h2>Kiểm tra PCCC</h2><p>Ghi nhận tồn tại, thời hạn khắc phục và đề xuất xử lý; không thay thế biên bản hoặc kết luận chính thức.</p>
     ${profile.role === "officer" && facilities.length ? `<details class="action-details" data-remember="inspection-add"><summary>+ Đăng ký kiểm tra</summary><form data-form="inspection" class="form-grid"><label>Cơ sở<select name="facility_id" required>${facilityOptions()}</select></label><label>Ngày kiểm tra<input name="inspection_date" type="date" required></label><button>Đăng ký kiểm tra</button></form></details>` : ""}
-    <div class="item-list">${inspections.map((item) => `<details class="item-details" data-remember="inspection-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(facilities.find((facility) => facility.id === item.facility_id)?.name || "Cơ sở")} · ${esc(item.inspection_date)}</strong><small>Kết quả: ${esc(item.result || "Chưa cập nhật")}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>${profile.role === "officer" ? `<form data-form="inspection-result" data-id="${esc(item.id)}"><label>Kết quả<input name="result" maxlength="1000" required></label><button>Cập nhật kết quả</button></form><form data-form="inspection-photo" data-id="${esc(item.id)}"><label>Ảnh biên bản (JPEG/PNG, tối đa 5 MB)<input type="file" accept="image/jpeg,image/png" required></label><button>Tải ảnh lên</button></form>` : ""}
-    ${inspectionAttachments.filter((photo) => photo.inspection_id === item.id).map((photo) => `<button type="button" data-inspection-photo="${esc(photo.id)}">Tải ảnh biên bản · ${esc(new Date(photo.created_at).toLocaleString("vi-VN"))}</button>`).join("")}</details>`).join("") || "<p>Chưa có lịch kiểm tra.</p>"}</div></section>`;
+    <div class="item-list">${inspections.map((item) => `<details class="item-details" data-remember="inspection-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(facilities.find((facility) => facility.id === item.facility_id)?.name || "Cơ sở")} · ${esc(item.inspection_date)}</strong><small>${item.issue_found ? `Có nội dung cần khắc phục${item.correction_due_on ? ` · Hạn ${esc(item.correction_due_on)}` : ""}` : "Chưa ghi nhận nội dung cần khắc phục"}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
+    ${item.proposed_action ? `<p>Đề xuất xử lý: ${esc(item.proposed_action)}</p>` : ""}
+    ${profile.role === "officer" ? `<form data-form="inspection-result" data-id="${esc(item.id)}"><label>Có nội dung cần khắc phục?<select name="issue_found"><option value="false"${!item.issue_found ? " selected" : ""}>Không</option><option value="true"${item.issue_found ? " selected" : ""}>Có</option></select></label><label>Thời hạn khắc phục<input name="correction_due_on" type="date" value="${esc(item.correction_due_on || "")}"${item.issue_found ? " required" : " disabled"}></label><label>Đề xuất xử lý<textarea name="proposed_action" maxlength="1000"${item.issue_found ? " required" : " disabled"}>${esc(item.proposed_action || "")}</textarea></label><button>Lưu kết quả kiểm tra</button></form><form data-form="inspection-photo" data-id="${esc(item.id)}"><label>Ảnh minh chứng kiểm tra/khắc phục (JPEG/PNG, tối đa 5 MB)<input type="file" accept="image/jpeg,image/png" required></label><button>Tải ảnh minh chứng</button></form>` : ""}
+    ${inspectionAttachments.filter((photo) => photo.inspection_id === item.id).map((photo) => `<button type="button" data-inspection-photo="${esc(photo.id)}">Tải ảnh minh chứng · ${esc(new Date(photo.created_at).toLocaleDateString("vi-VN"))}</button>`).join("")}</details>`).join("") || "<p>Chưa có lịch kiểm tra.</p>"}</div></section>`;
 }
 function facilitiesPanel() {
   return `<section class="panel" id="facility-list"><h2>Danh sách cơ sở (${facilities.length})</h2>
+    <label class="facility-search">Tìm cơ sở<input type="search" data-facility-search placeholder="Tên cơ sở, chủ cơ sở, địa chỉ, loại hình, số điện thoại" autocomplete="off"></label>
+    <p data-facility-search-count aria-live="polite">Hiển thị ${facilities.length} cơ sở.</p>
     ${profile.role === "admin" ? `<details class="action-details" data-remember="facility-add"><summary>+ Thêm cơ sở</summary><form data-form="facility" class="form-grid">
     <label>Tên cơ sở<input name="name" maxlength="200" required></label><label>Loại hình<input name="facility_type" maxlength="200"></label><label>Chủ cơ sở<input name="owner_name" maxlength="200"></label><label>Số điện thoại<input name="phone" type="tel" maxlength="40"></label><label class="full">Địa chỉ<input name="address" data-coordinate-address maxlength="500" required></label>${coordinateFields()}<button>Thêm cơ sở</button></form></details>
     <details class="action-details" data-remember="facility-transfer"><summary>Nhập / xuất danh sách</summary>${csvActions()}</details>` : ""}
-    <div class="item-list">${facilities.length ? facilities.map((item) => `<details class="item-details" data-remember="facility-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(item.name)}</strong><small>${esc(item.address)}${profile.role === "admin" ? ` · ${esc(facilityExpirySafety(item, records).label)}` : ""}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
+    <datalist id="pccc-device-types">${deviceTypes.filter(([value]) => value !== "other").map(([, label]) => `<option value="${esc(label)}">`).join("")}</datalist>
+    <div class="item-list">${facilities.length ? facilities.map((item) => `<details class="item-details" data-facility-card data-search-text="${esc([item.name, item.owner_name, item.address, item.facility_type, item.phone].join(" "))}" data-remember="facility-${esc(item.id)}"><summary class="item-summary"><span><strong>${esc(item.name)}</strong><small>${esc(item.address)}${profile.role === "admin" ? ` · ${esc(facilityExpirySafety(item, records).label)}` : ""}</small></span><span class="item-chevron" aria-hidden="true">›</span></summary>
     ${profile.role === "admin" ? `<details class="action-details" data-remember="facility-edit-${esc(item.id)}"><summary>Đánh giá an toàn và sửa địa chỉ</summary>
       <form data-form="facility-safety" data-id="${esc(item.id)}" class="form-grid"><label>Đánh giá an toàn<select name="safety_status">${safetyOptions(item.safety_status || "unknown")}</select></label><label>Ngày đánh giá<input name="safety_assessed_on" type="date" value="${esc(item.safety_assessed_on || "")}"></label><button>Lưu đánh giá</button></form>
-      <form data-form="facility-address" data-id="${esc(item.id)}" class="form-grid"><label>Địa chỉ<input name="address" data-coordinate-address maxlength="500" required value="${esc(item.address)}"></label>${coordinateFields()}<button>Lưu địa chỉ</button></form><p>Sau khi lưu, bản đồ sẽ tìm lại vị trí từ địa chỉ mới.</p></details>` : ""}
+      <form data-form="facility-address" data-id="${esc(item.id)}" class="form-grid"><label>Địa chỉ<input name="address" data-coordinate-address maxlength="500" required value="${esc(item.address)}"></label>${coordinateFields(item)}<button>Lưu địa chỉ</button></form><p>Sau khi lưu, bản đồ sẽ dùng tọa độ đã lưu hoặc tìm lại vị trí từ địa chỉ.</p></details>` : ""}
     ${profile.role === "officer" ? `<p>${esc(item.address)}</p>` : recordsPanel(item)}
     ${profile.role === "admin" ? `<button type="button" class="danger" data-delete-facility="${esc(item.id)}">Xóa cơ sở</button><p>Chỉ có thể xóa khi cơ sở không còn tài khoản, hồ sơ, thiết bị, nhân viên, đội PCCC, kiểm tra hoặc sự cố liên quan.</p>` : ""}</details>`).join("") : "<p>Chưa có cơ sở được phép xem.</p>"}</div></section>`;
 }
@@ -154,6 +169,18 @@ function downloadBlob(filename, blob) {
 function downloadCsv(filename, headers, rows) {
   downloadBlob(filename, new Blob([encodeCsv(headers, rows)], { type: "text/csv;charset=utf-8" }));
 }
+function validateEvidenceFile(file) {
+  if (!file || !["image/jpeg", "image/png"].includes(file.type)) throw new Error("Chọn ảnh JPEG hoặc PNG.");
+  if (file.size === 0 || file.size > 5242880) throw new Error("Ảnh phải có dữ liệu và không vượt quá 5 MB.");
+  if (!crypto.randomUUID) throw new Error("Trình duyệt không hỗ trợ tạo mã ảnh an toàn.");
+}
+async function uploadEvidence(file, path) {
+  validateEvidenceFile(file);
+  const extension = file.type === "image/png" ? "png" : "jpg";
+  const objectName = `${path}/${crypto.randomUUID()}.${extension}`;
+  checked(await client.storage.from("pccc-inspection-photos").upload(objectName, file, { contentType: file.type, upsert: false }));
+  return objectName;
+}
 async function selectedCsv(form) {
   const file = form.querySelector('input[type="file"]').files[0];
   if (!file) throw new Error("Chọn tệp CSV hoặc XLSX trước khi nhập.");
@@ -173,10 +200,10 @@ async function importRecords(form) {
 function facilityExport(button, kind) {
   if (kind) {
     const rows = records.filter((item) => item.facility_id === button.closest(".panel").querySelector('[data-form="records-import"]')?.dataset.facility && item.kind === kind);
-    const extraHeaders = kind === "device" ? ["Số lượng"] : kind === "document" ? ["Ngày lập", "Thời hạn (tháng)"] : [];
+    const extraHeaders = kind === "device" ? ["Loại thiết bị", "Số lượng"] : kind === "document" ? ["Loại hồ sơ", "Có thời hạn", "Ngày lập", "Thời hạn (tháng)"] : [];
     return { filename: `${kind}-pccc`, headers: ["Tên / nội dung", "Chi tiết", "Ngày hết hạn", ...extraHeaders], rows: rows.map((item) => [
       item.name, item.details, item.expires_on || "",
-      ...(kind === "device" ? [item.quantity ?? ""] : kind === "document" ? [item.issued_on || "", item.valid_months ?? ""] : [])
+      ...(kind === "device" ? [item.device_type || "", item.quantity ?? ""] : kind === "document" ? [item.document_type || "", item.has_expiry ? "Có" : "Không", item.issued_on || "", item.valid_months ?? ""] : [])
     ]) };
   }
   return { filename: "danh-sach-co-so", headers: ["Tên cơ sở", "Loại hình", "Chủ cơ sở", "Số điện thoại", "Địa chỉ"],
@@ -206,7 +233,7 @@ function render() {
     <div data-page="incidents" id="page-incidents" hidden>${reportPanel()}</div>
     ${profile.role === "admin" ? `<div data-page="contacts" id="page-contacts" hidden>${contactsPanel()}</div>
       <div data-page="hydrants" id="page-hydrants" hidden>${hydrantsPanel(hydrants, esc)}</div>
-      ${Object.keys(communityTypes).map((type) => `<div data-page="${type}" id="page-${type}" hidden>${communityPanel(type, community[type], community.points, esc, telephone)}</div>`).join("")}
+      ${Object.keys(communityTypes).map((type) => `<div data-page="${type}" id="page-${type}" hidden>${communityPanel(type, community[type], community, esc, telephone)}</div>`).join("")}
       <div data-page="approvals" id="page-approvals" hidden>${approvalsPanel()}</div>` : ""}
     ${profile.role !== "owner" ? `<div data-page="inspections" id="page-inspections" hidden>${inspectionsPanel()}</div>` : ""}`;
   dashboard.innerHTML += `</div></div>`;
@@ -230,7 +257,7 @@ function showPage(page, focus = false) {
         map: document.getElementById("facility-map"),
         status: document.getElementById("map-status"),
         locations: document.getElementById("map-locations")
-      }, records, hydrants, profile.role !== "officer");
+      }, records, hydrants, profile.role !== "officer", recordAttachments, downloadRecordPhoto);
     } else {
       requestAnimationFrame(resizeFacilityMap);
     }
@@ -271,7 +298,8 @@ async function refresh() {
     profile.role === "admin" ? loadAllRows("pccc_profiles", "user_id") : Promise.resolve({ data: [], error: null }),
     profile.role === "admin" ? loadAllRows("pccc_hydrants") : Promise.resolve({ data: [], error: null }),
     ...Object.values(communityTypes).map((config) => profile.role === "admin" ? loadAllRows(config.table) : Promise.resolve({ data: [], error: null })),
-    profile.role !== "owner" ? loadAllRows("pccc_inspection_attachments") : Promise.resolve({ data: [], error: null })
+    profile.role !== "owner" ? loadAllRows("pccc_inspection_attachments") : Promise.resolve({ data: [], error: null }),
+    profile.role !== "officer" ? loadAllRows("pccc_record_attachments") : Promise.resolve({ data: [], error: null })
   ]);
   const data = results.map(checked);
   [facilities, records, inspections, reports, profiles, hydrants] = data;
@@ -279,6 +307,7 @@ async function refresh() {
   for (const list of [records, inspections, reports, profiles]) list.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   community = Object.fromEntries(Object.keys(communityTypes).map((type, index) => [type, data[index + 6]]));
   inspectionAttachments = data[6 + Object.keys(communityTypes).length];
+  recordAttachments = data[7 + Object.keys(communityTypes).length];
   render();
 }
 
@@ -316,6 +345,19 @@ document.getElementById("logout").addEventListener("click", async () => {
 });
 document.getElementById("dashboard").addEventListener("input", (event) => {
   const field = event.target;
+  if (field.matches("[data-facility-search]")) {
+    const query = field.value.trim().toLocaleLowerCase("vi");
+    const cards = [...document.querySelectorAll("[data-facility-card]")];
+    let visible = 0;
+    for (const card of cards) {
+      const matches = card.dataset.searchText.toLocaleLowerCase("vi").includes(query);
+      card.hidden = !matches;
+      if (matches) visible++;
+    }
+    const count = document.querySelector("[data-facility-search-count]");
+    if (count) count.textContent = `Hiển thị ${visible}/${cards.length} cơ sở.`;
+    return;
+  }
   const recordForm = field.closest('[data-form="record"][data-kind="document"]');
   if (recordForm && (field.name === "issued_on" || field.name === "valid_months")) {
     const issued = recordForm.elements.issued_on.value;
@@ -331,30 +373,67 @@ document.getElementById("dashboard").addEventListener("input", (event) => {
       delete expiry.dataset.calculated;
     }
   }
+  const communityForm = field.closest('[data-form="community-add"], [data-form="community-update"]');
+  if (communityForm && ["equipment", "fire_team_equipment"].includes(communityForm.dataset.community) &&
+      (field.name === "issued_on" || field.name === "valid_months")) {
+    const issued = communityForm.elements.issued_on.value;
+    const months = communityForm.elements.valid_months.value;
+    const expiry = communityForm.elements.expires_on;
+    if (issued && months) {
+      expiry.value = calculateExpiry(issued, months) || "";
+      expiry.readOnly = true;
+      expiry.dataset.calculated = "true";
+    } else {
+      if (expiry.dataset.calculated) expiry.value = "";
+      expiry.readOnly = false;
+      delete expiry.dataset.calculated;
+    }
+  }
   if (!field.matches("[data-coordinate-address]")) return;
   const form = field.form;
-  form.querySelector("[data-latitude]").value = "";
-  form.querySelector("[data-longitude]").value = "";
-  form.querySelector("[data-coordinate-status]").textContent = "Chuyển sang ô khác để tìm tọa độ.";
+  form.querySelector("[data-coordinate-status]").textContent = "Chuyển sang ô khác để tra cứu với Geoapify.";
 });
 document.getElementById("dashboard").addEventListener("change", async (event) => {
   const field = event.target;
+  const inspectionForm = field.closest('[data-form="inspection-result"]');
+  if (inspectionForm && field.name === "issue_found") {
+    const hasIssue = field.value === "true";
+    inspectionForm.elements.correction_due_on.disabled = !hasIssue;
+    inspectionForm.elements.correction_due_on.required = hasIssue;
+    inspectionForm.elements.proposed_action.disabled = !hasIssue;
+    inspectionForm.elements.proposed_action.required = hasIssue;
+    if (!hasIssue) {
+      inspectionForm.elements.correction_due_on.value = "";
+      inspectionForm.elements.proposed_action.value = "";
+    }
+    return;
+  }
+  const documentForm = field.closest('[data-form="record"][data-kind="document"]');
+  if (documentForm && field.name === "has_expiry") {
+    const hasExpiry = field.value === "true";
+    documentForm.elements.expires_on.disabled = !hasExpiry;
+    documentForm.elements.expires_on.required = hasExpiry;
+    documentForm.elements.valid_months.disabled = !hasExpiry;
+    if (!hasExpiry) {
+      documentForm.elements.expires_on.value = "";
+      documentForm.elements.valid_months.value = "";
+    }
+    return;
+  }
   if (!field.matches("[data-coordinate-address]")) return;
   const form = field.form;
   const address = field.value.trim();
   const status = form.querySelector("[data-coordinate-status]");
   if (!address) return;
-  status.textContent = "Đang tìm tọa độ...";
+  status.textContent = "Đang tra cứu Geoapify...";
   try {
     const position = await lookupAddress(address);
     if (!field.isConnected || field.value.trim() !== address) return;
     if (!position) {
-      status.textContent = "Chưa tìm được tọa độ phù hợp. Vẫn có thể lưu và sửa địa chỉ sau.";
+      status.textContent = "Geoapify chưa tìm được vị trí phù hợp. Có thể lưu địa chỉ và kiểm tra lại.";
       return;
     }
-    form.querySelector("[data-latitude]").value = position.lat.toFixed(6);
-    form.querySelector("[data-longitude]").value = position.lng.toFixed(6);
-    status.textContent = `Tọa độ gần đúng, cần xác minh thực địa${position.matchedAddress ? ` · Kết quả: ${position.matchedAddress}` : ""}${position.multiple ? " · Có nhiều kết quả" : ""}.`;
+    status.textContent = "Geoapify đã tìm thấy vị trí; mở Bản đồ số để xem. Cần xác minh thực địa.";
   } catch (error) {
     console.error("Không thể tìm tọa độ:", error);
     if (field.isConnected && field.value.trim() === address) {
@@ -390,7 +469,7 @@ document.getElementById("dashboard").addEventListener("submit", async (event) =>
       if (!Object.prototype.hasOwnProperty.call(communityTypes, type)) throw new Error("Danh mục không hợp lệ.");
       const table = communityTypes[type].table;
       if (form.dataset.form === "community-import") {
-        const entries = parseCommunityCsv(type, await selectedCsv(form), community.points);
+        const entries = parseCommunityCsv(type, await selectedCsv(form), community);
         checked(await client.from(table).insert(entries));
         successMessage = `Đã nhập ${entries.length} mục.`;
       } else {
@@ -412,29 +491,66 @@ document.getElementById("dashboard").addEventListener("submit", async (event) =>
     } else if (form.dataset.form === "record") {
       const quantity = fields.quantity === undefined || fields.quantity === "" ? null : Number(fields.quantity);
       const months = fields.valid_months === undefined || fields.valid_months === "" ? null : Number(fields.valid_months);
-      if (months !== null && !fields.issued_on) throw new Error("Cần nhập ngày lập khi có thời hạn.");
-      checked(await client.from("pccc_records").insert({ ...fields, quantity, issued_on: fields.issued_on || null, valid_months: months, expires_on: fields.expires_on || null, facility_id: form.dataset.facility, kind: form.dataset.kind }));
+      const hasExpiry = form.dataset.kind === "document" && fields.has_expiry === "true";
+      if (months !== null && (!hasExpiry || !fields.issued_on)) throw new Error("Cần chọn Có thời hạn và nhập ngày lập khi khai báo thời hạn theo tháng.");
+      if (hasExpiry && !fields.expires_on && !(fields.issued_on && months)) throw new Error("Với hồ sơ có thời hạn, nhập ngày hết hạn hoặc ngày lập và thời hạn.");
+      checked(await client.from("pccc_records").insert({
+        ...fields,
+        device_type: fields.device_type || "",
+        document_type: fields.document_type || "",
+        has_expiry: hasExpiry,
+        quantity,
+        issued_on: fields.issued_on || null,
+        valid_months: hasExpiry ? months : null,
+        expires_on: form.dataset.kind === "document" && !hasExpiry ? null : fields.expires_on || null,
+        facility_id: form.dataset.facility,
+        kind: form.dataset.kind
+      }));
     } else if (form.dataset.form === "inspection") {
       checked(await client.from("pccc_inspections").insert({ ...fields, officer_id: profile.user_id }));
     } else if (form.dataset.form === "inspection-result") {
-      checked(await client.from("pccc_inspections").update({ result: fields.result }).eq("id", form.dataset.id).select().single());
+      const issueFound = fields.issue_found === "true";
+      if (issueFound && (!fields.correction_due_on || !fields.proposed_action?.trim())) {
+        throw new Error("Khi có nội dung cần khắc phục, nhập thời hạn và đề xuất xử lý.");
+      }
+      checked(await client.from("pccc_inspections").update({
+        issue_found: issueFound,
+        correction_due_on: issueFound ? fields.correction_due_on : null,
+        proposed_action: issueFound ? fields.proposed_action.trim() : "",
+        result: issueFound ? fields.proposed_action.trim() : "Không ghi nhận nội dung cần khắc phục"
+      }).eq("id", form.dataset.id).select().single());
     } else if (form.dataset.form === "inspection-photo") {
       const file = form.querySelector('input[type="file"]').files[0];
-      if (!file || !["image/jpeg", "image/png"].includes(file.type)) throw new Error("Chọn ảnh JPEG hoặc PNG.");
-      if (file.size === 0 || file.size > 5242880) throw new Error("Ảnh phải có dữ liệu và không vượt quá 5 MB.");
-      if (!crypto.randomUUID) throw new Error("Trình duyệt không hỗ trợ tạo mã ảnh an toàn.");
-      const objectName = `${profile.user_id}/${form.dataset.id}/${crypto.randomUUID()}.${file.type === "image/png" ? "png" : "jpg"}`;
+      let objectName;
       try {
-        checked(await client.storage.from("pccc-inspection-photos").upload(objectName, file, { contentType: file.type, upsert: false }));
+        objectName = await uploadEvidence(file, `${profile.user_id}/${form.dataset.id}`);
       } catch (error) {
-        throw new Error(`Không xác nhận được việc tải ảnh: ${error.message}. Ảnh có thể đã lên kho; liên hệ quản trị viên kiểm tra trước khi thử lại.`);
+        throw new Error(`Không tải được ảnh minh chứng: ${error.message}`);
       }
       try {
         checked(await client.from("pccc_inspection_attachments").insert({ inspection_id: form.dataset.id, uploaded_by: profile.user_id, object_name: objectName }));
       } catch (error) {
         throw new Error(`Ảnh đã tải lên nhưng liên kết có thể chưa được ghi: ${error.message}. Liên hệ quản trị viên kiểm tra trước khi thử lại.`);
       }
-      successMessage = "Đã tải ảnh biên bản.";
+      successMessage = "Đã tải ảnh minh chứng kiểm tra.";
+    } else if (form.dataset.form === "record-photo") {
+      const file = form.querySelector('input[type="file"]').files[0];
+      let objectName;
+      try {
+        objectName = await uploadEvidence(file, `records/${profile.user_id}/${form.dataset.recordId}`);
+      } catch (error) {
+        throw new Error(`Không tải được ảnh minh chứng: ${error.message}`);
+      }
+      try {
+        checked(await client.from("pccc_record_attachments").insert({
+          record_id: form.dataset.recordId,
+          uploaded_by: profile.user_id,
+          object_name: objectName
+        }));
+      } catch (error) {
+        throw new Error(`Ảnh đã tải lên nhưng liên kết chưa được ghi: ${error.message}. Liên hệ quản trị viên kiểm tra trước khi thử lại.`);
+      }
+      successMessage = "Đã tải ảnh minh chứng hồ sơ.";
     } else if (form.dataset.form === "report") {
       checked(await client.from("pccc_reports").insert({ ...fields, occurred_on: fields.occurred_on || null, reporter_id: profile.user_id }));
     } else if (form.dataset.form === "profile") {
@@ -450,6 +566,17 @@ document.getElementById("dashboard").addEventListener("submit", async (event) =>
   }
   finally { button.disabled = false; }
 });
+async function downloadRecordPhoto(button) {
+  button.disabled = true;
+  try {
+    const photo = recordAttachments.find((item) => item.id === button.dataset.recordPhoto);
+    if (!photo) throw new Error("Không tìm thấy ảnh hồ sơ.");
+    const blob = checked(await client.storage.from("pccc-inspection-photos").download(photo.object_name));
+    downloadBlob(photo.object_name.endsWith(".png") ? "anh-ho-so-pccc.png" : "anh-ho-so-pccc.jpg", blob);
+  } catch (error) { notify(`Không tải được ảnh hồ sơ: ${error.message}`); }
+  finally { button.disabled = false; }
+}
+
 document.getElementById("dashboard").addEventListener("click", async (event) => {
   const navigation = event.target.closest("[data-open-page]");
   if (navigation) {
@@ -501,6 +628,11 @@ document.getElementById("dashboard").addEventListener("click", async (event) => 
     finally { photoButton.disabled = false; }
     return;
   }
+  const recordPhotoButton = event.target.closest("[data-record-photo]");
+  if (recordPhotoButton) {
+    await downloadRecordPhoto(recordPhotoButton);
+    return;
+  }
   const wordButton = event.target.closest("[data-facility-word]");
   if (wordButton) {
     wordButton.disabled = true;
@@ -528,7 +660,7 @@ document.getElementById("dashboard").addEventListener("click", async (event) => 
     try {
       const type = communityXlsx.dataset.communityXlsx;
       if (!Object.prototype.hasOwnProperty.call(communityTypes, type)) throw new Error("Danh mục không hợp lệ.");
-      const { headers, rows } = communityCsv(type, community[type], community.points);
+      const { headers, rows } = communityCsv(type, community[type], community);
       downloadBlob(`${type}-pccc.xlsx`, await spreadsheetBlob(headers, rows));
     } catch (error) { notify(`Không xuất được Excel: ${error.message}`); }
     finally { communityXlsx.disabled = false; }
@@ -548,7 +680,7 @@ document.getElementById("dashboard").addEventListener("click", async (event) => 
     try {
       const type = communityExport.dataset.communityExport;
       if (!Object.prototype.hasOwnProperty.call(communityTypes, type)) throw new Error("Danh mục không hợp lệ.");
-      const { headers, rows } = communityCsv(type, community[type], community.points);
+      const { headers, rows } = communityCsv(type, community[type], community);
       downloadCsv(`${type}-pccc.csv`, headers, rows);
     } catch (error) { notify(`Không xuất được CSV: ${error.message}`); }
     return;

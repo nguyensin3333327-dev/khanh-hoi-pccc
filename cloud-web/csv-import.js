@@ -61,7 +61,10 @@ export function parseRecordCsv(text, facilityId, kind) {
     expires_on: ["expireson", "ngayhethan", "han"],
     quantity: ["quantity", "soluong"],
     issued_on: ["issuedon", "ngaylap", "ngaylaphoso"],
-    valid_months: ["validmonths", "thoihanthang"]
+    valid_months: ["validmonths", "thoihanthang"],
+    device_type: ["devicetype", "loaithietbi"],
+    document_type: ["documenttype", "loaihoso", "mahoso"],
+    has_expiry: ["hasexpiry", "cothoihan", "thoihan"]
   }, ["name"], 10);
   return lines.map(({ get, line }) => {
     const name = get("name");
@@ -76,6 +79,10 @@ export function parseRecordCsv(text, facilityId, kind) {
     }
     const record = { facility_id: facilityId, kind, name, details, expires_on };
     if (kind === "device") {
+      record.device_type = get("device_type").slice(0, 100);
+      if (get("device_type").length > 100) throw new Error(`Dòng ${line}: loại thiết bị tối đa 100 ký tự.`);
+    }
+    if (kind === "device") {
       const quantity = get("quantity");
       if (quantity && (!/^\d+$/.test(quantity) || !Number.isSafeInteger(Number(quantity)) || Number(quantity) > 1000000)) {
         throw new Error(`Dòng ${line}: số lượng phải là số nguyên từ 0 đến 1000000.`);
@@ -83,13 +90,22 @@ export function parseRecordCsv(text, facilityId, kind) {
       record.quantity = quantity ? Number(quantity) : null;
     }
     if (kind === "document") {
+      record.document_type = get("document_type").slice(0, 100);
+      if (get("document_type").length > 100) throw new Error(`Dòng ${line}: loại hồ sơ tối đa 100 ký tự.`);
       const issued = get("issued_on");
       const months = get("valid_months");
+      const expiryValue = normalizeHeader(get("has_expiry"));
+      const expiryChoices = { "": null, yes: true, co: true, cothoihan: true, true: true, no: false, khong: false, khongothoihan: false, false: false };
+      if (!Object.prototype.hasOwnProperty.call(expiryChoices, expiryValue)) throw new Error(`Dòng ${line}: Có thời hạn phải là Có/Không.`);
       if (issued && !calculateExpiry(issued, 1)) throw new Error(`Dòng ${line}: ngày lập phải theo định dạng YYYY-MM-DD.`);
       if (months && (!issued || !calculateExpiry(issued, months))) throw new Error(`Dòng ${line}: thời hạn từ 1 đến 1200 tháng và cần có ngày lập hợp lệ.`);
       if (months && expires_on && calculateExpiry(issued, months) !== expires_on) {
         throw new Error(`Dòng ${line}: ngày hết hạn không khớp ngày lập và thời hạn.`);
       }
+      const hasExpiry = expiryChoices[expiryValue] ?? Boolean(expires_on || months);
+      if (hasExpiry && !expires_on && !months) throw new Error(`Dòng ${line}: hồ sơ có thời hạn cần ngày hết hạn hoặc thời hạn tính từ ngày lập.`);
+      if (!hasExpiry && (expires_on || months)) throw new Error(`Dòng ${line}: hồ sơ không thời hạn không được có ngày hết hạn hoặc thời hạn.`);
+      record.has_expiry = hasExpiry;
       record.issued_on = issued || null;
       record.valid_months = months ? Number(months) : null;
       if (months) record.expires_on = calculateExpiry(issued, months);

@@ -9,6 +9,7 @@ const STATIC_PATHS = new Set([
   "/cloud-leaflet.css",
   "/legacy-sw-migration.js",
   "/pwa-register.js",
+  "/pccc-catalog.js",
   "/manifest.webmanifest",
   "/cong-an-hieu.webp",
   "/app-icon-180.png",

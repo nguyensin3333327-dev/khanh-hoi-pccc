@@ -4,37 +4,119 @@ import { facilityExpirySafety, safetyStatuses } from "./safety.js";
 
 const apiKey = __GEOAPIFY_BROWSER_KEY__;
 const cache = new Map();
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 let activeMap;
 let queue = Promise.resolve();
 
 export function lookupAddress(address) {
-  if (!apiKey) return Promise.reject(new Error("Chưa cấu hình khóa Geoapify. Liên hệ quản trị viên"));
+  if (!apiKey) return Promise.reject(new Error("Chưa cấu hình khóa Geoapify. Liên hệ quản trị viên."));
   const key = address.trim();
   if (!key) return Promise.resolve(null);
-  if (cache.has(key)) return cache.get(key);
+  const cached = cache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.promise;
+  cache.delete(key);
   const request = queue.then(() => geocodeAddress(key, apiKey));
   queue = request.then(
     () => new Promise((resolve) => setTimeout(resolve, 250)),
     () => new Promise((resolve) => setTimeout(resolve, 250))
   );
-  cache.set(key, request);
-  request.catch(() => { if (cache.get(key) === request) cache.delete(key); });
+  const entry = { promise: request, expiresAt: Date.now() + CACHE_TTL_MS };
+  cache.set(key, entry);
+  request.catch(() => { if (cache.get(key) === entry) cache.delete(key); });
   return request;
 }
 
 export function clearFacilityMap() {
-  if (activeMap) activeMap.remove();
+  activeMap?.remove();
   activeMap = undefined;
-}
-export function resizeFacilityMap() {
-  if (activeMap) activeMap.invalidateSize();
+  cache.clear();
 }
 
-export async function showFacilityMap(facilities, elements, records = [], hydrants = [], canAssessEquipment = true) {
+export function resizeFacilityMap() {
+  activeMap?.invalidateSize();
+}
+
+function addText(parent, tag, text, className = "") {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  parent.append(element);
+  return element;
+}
+
+function addPhotoLinks(parent, record, attachments, label, onRecordPhoto) {
+  for (const photo of attachments.filter((entry) => entry.record_id === record.id)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.recordPhoto = photo.id;
+    button.textContent = `${label} · ${new Date(photo.created_at).toLocaleDateString("vi-VN")}`;
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      void onRecordPhoto(button);
+    });
+    parent.append(button);
+  }
+}
+
+function facilityInfo(facility, records, attachments, canAssessEquipment, onRecordPhoto) {
+  const content = document.createElement("div");
+  content.className = "map-info-window";
+  addText(content, "strong", facility.name);
+  addText(content, "p", `Địa chỉ: ${facility.address}`);
+  addText(content, "p", `Chủ cơ sở: ${facility.owner_name || "Chưa có thông tin"}`);
+  addText(content, "p", `Loại hình: ${facility.facility_type || "Chưa có thông tin"}`);
+  if (facility.phone) addText(content, "p", `Điện thoại: ${facility.phone}`);
+
+  if (!canAssessEquipment) {
+    addText(content, "p", "Tài khoản này không có quyền xem thiết bị và hồ sơ PCCC của cơ sở.");
+    return content;
+  }
+
+  const facilityRecords = records.filter((record) => record.facility_id === facility.id);
+  const deviceSafety = facilityExpirySafety(facility, facilityRecords);
+  addText(content, "h3", "Thiết bị PCCC");
+  if (deviceSafety.devices.length || deviceSafety.undatedDevices.length) {
+    for (const device of [...deviceSafety.devices, ...deviceSafety.undatedDevices]) {
+      const type = device.device_type ? `${device.device_type} · ` : "";
+      const quantity = device.quantity == null ? "" : ` · Số lượng: ${device.quantity}`;
+      const expiry = device.expires_on ? ` · Hết hạn: ${device.expires_on}` : " · Chưa có ngày hết hạn";
+      addText(content, "p", `${type}${device.name}${quantity}${expiry}`);
+    }
+  } else {
+    addText(content, "p", "Chưa khai báo thiết bị.");
+  }
+
+  addText(content, "h3", "Hồ sơ PCCC");
+  const documents = facilityRecords.filter((record) => record.kind === "document");
+  if (documents.length) {
+    for (const record of documents) {
+      const type = record.document_type ? ` · ${record.document_type}` : "";
+      const expiry = record.has_expiry ? ` · Có thời hạn${record.expires_on ? ` đến ${record.expires_on}` : ""}` : " · Không có thời hạn";
+      addText(content, "p", `${record.name}${type}${record.issued_on ? ` · Ngày lập: ${record.issued_on}` : ""}${expiry}`);
+      if (record.details) addText(content, "p", record.details);
+      addPhotoLinks(content, record, attachments, "Ảnh hồ sơ", onRecordPhoto);
+    }
+  } else {
+    addText(content, "p", "Chưa khai báo hồ sơ.");
+  }
+  return content;
+}
+
+function hydrantInfo(hydrant) {
+  const content = document.createElement("div");
+  content.className = "map-info-window";
+  addText(content, "strong", "Trụ nước");
+  addText(content, "p", `Địa chỉ: ${hydrant.address}`);
+  const statuses = { unknown: "Chưa xác minh", working: "Còn hoạt động", not_working: "Không hoạt động" };
+  addText(content, "p", `Tình trạng: ${statuses[hydrant.status] || "Chưa xác minh"}. Cần xác minh thực địa; không dùng để điều động.`);
+  return content;
+}
+
+export async function showFacilityMap(facilities, elements, records = [], hydrants = [], canAssessEquipment = true, recordAttachments = [], onRecordPhoto) {
   const { map: mapElement, status, locations } = elements;
   if (!mapElement || !status || !locations) return;
   try {
-    if (!apiKey) throw new Error("Chưa cấu hình khóa Geoapify. Liên hệ quản trị viên");
+    if (!apiKey) throw new Error("Chưa cấu hình khóa Geoapify. Liên hệ quản trị viên.");
     const map = L.map(mapElement).setView([10.7608, 106.703], 14);
     activeMap = map;
     let tileFailed = false;
@@ -44,7 +126,7 @@ export async function showFacilityMap(facilities, elements, records = [], hydran
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> | <a href="https://www.geoapify.com/">Geoapify</a>'
     }).on("tileerror", () => {
       tileFailed = true;
-      if (status.isConnected) status.textContent = "Không tải được nền bản đồ; kiểm tra mạng, khóa Geoapify và hạn mức.";
+      if (status.isConnected && activeMap === map) status.textContent = "Không tải được nền bản đồ; kiểm tra mạng, khóa Geoapify và hạn mức.";
     }).addTo(map);
     const entries = [
       ...facilities.map((facility) => ({ kind: "facility", item: facility })),
@@ -54,87 +136,57 @@ export async function showFacilityMap(facilities, elements, records = [], hydran
       status.textContent = "Chưa có cơ sở hoặc trụ nước để hiển thị.";
       return;
     }
+
     const points = [];
     let found = 0;
     let unresolved = 0;
-    const counts = { ...Object.fromEntries(Object.keys(safetyStatuses).map((key) => [key, 0])), unavailable: 0 };
-    for (const facility of facilities) {
-      counts[canAssessEquipment ? facilityExpirySafety(facility, records).status : "unknown"]++;
-    }
+    const counts = Object.fromEntries([...Object.keys(safetyStatuses), "unavailable"].map((key) => [key, 0]));
+    for (const facility of facilities) counts[canAssessEquipment ? facilityExpirySafety(facility, records).status : "unknown"]++;
     locations.replaceChildren();
+
     for (const { kind, item } of entries) {
-      if (!mapElement.isConnected) return;
+      if (!mapElement.isConnected || activeMap !== map) return;
       status.textContent = `Đang tìm vị trí: ${found + unresolved}/${entries.length}`;
       const position = await lookupAddress(item.address);
-      if (!mapElement.isConnected) return;
+      if (!mapElement.isConnected || activeMap !== map) return;
+
       const row = document.createElement("div");
       row.className = "entry";
-      const name = document.createElement("strong");
-      name.textContent = kind === "facility" ? item.name : "Trụ nước";
+      addText(row, "strong", kind === "facility" ? item.name : "Trụ nước");
       const details = document.createElement("small");
-      if (position) {
-        found++;
-        const point = [position.lat, position.lng];
-        points.push(point);
-        const content = document.createElement("div");
-        const heading = document.createElement("strong");
-        heading.textContent = kind === "facility" ? item.name : "Trụ nước";
-        const address = document.createElement("p");
-        address.textContent = item.address;
-        content.append(heading, address);
-        if (kind === "hydrant") {
-          const description = document.createElement("p");
-          const statusNames = { unknown: "Chưa xác minh", working: "Còn hoạt động", not_working: "Không hoạt động" };
-          description.textContent = `Tình trạng: ${statusNames[item.status] || "Chưa xác minh"}. Vị trí và tình trạng cần xác minh; không dùng để điều động.`;
-          content.append(description);
-        }
-        if (kind === "facility" && (item.owner_name || item.facility_type)) {
-          const description = document.createElement("p");
-          description.textContent = `Chủ cơ sở: ${item.owner_name || "Chưa có"} · Loại hình: ${item.facility_type || "Chưa có"}`;
-          content.append(description);
-        }
-        const safety = kind === "facility" && canAssessEquipment ? facilityExpirySafety(item, records) : null;
-        if (kind === "facility") {
-          const assessment = document.createElement("p");
-          assessment.textContent = canAssessEquipment
-            ? `Tình trạng: ${safety.label}. Tự động tính theo thiết bị đã khai báo, ngày hết hạn và đánh giá quản trị viên.${item.safety_assessed_on ? ` · Đánh giá quản trị: ${item.safety_assessed_on}` : ""}`
-            : "Chưa đủ dữ liệu để phân loại: vai trò này không xem được danh mục thiết bị và hạn sử dụng.";
-          content.append(assessment);
-        }
-        for (const record of records.filter((record) => kind === "facility" && record.facility_id === item.id && record.kind === "document")) {
-          const entry = document.createElement("p");
-          entry.textContent = `Hồ sơ: ${record.name}${record.details ? ` · ${record.details}` : ""}${record.expires_on ? ` · Hạn: ${record.expires_on}` : ""}`;
-          content.append(entry);
-        }
-        if (kind === "facility") {
-          for (const device of safety?.devices || []) {
-            const entry = document.createElement("p");
-            entry.textContent = `Thiết bị PCCC: ${device.name}${device.quantity != null ? ` · Số lượng: ${device.quantity}` : ""} · Hạn: ${device.expires_on}${device.daysRemaining < 0 ? ` · Quá hạn ${Math.abs(device.daysRemaining)} ngày` : device.daysRemaining <= 30 ? ` · Còn ${device.daysRemaining} ngày` : ""}`;
-            content.append(entry);
-          }
-          for (const device of safety?.undatedDevices || []) {
-            const entry = document.createElement("p");
-            entry.textContent = `Thiết bị PCCC: ${device.name}${device.quantity != null ? ` · Số lượng: ${device.quantity}` : ""} · Chưa nhập ngày hết hạn.`;
-            content.append(entry);
-          }
-        }
-        L.circleMarker(point, { radius: 8, color: "#ffffff", weight: 2, fillColor: kind === "hydrant" ? "#1674b9" : safety?.color || safetyStatuses.unknown.color, fillOpacity: 1 })
-          .bindPopup(content).addTo(map);
-        details.textContent = `${item.address} · ${position.lat.toFixed(6)}, ${position.lng.toFixed(6)} · Gần đúng, cần xác minh${position.matchedAddress ? ` · Kết quả: ${position.matchedAddress}` : ""}${position.multiple ? " · Có nhiều kết quả" : ""}`;
-      } else {
+      if (!position) {
         unresolved++;
-        details.textContent = `${item.address} · Chưa xác định được vị trí chính xác`;
+        details.textContent = `${item.address} · Chưa tìm được vị trí; kiểm tra địa chỉ`;
+        row.append(details);
+        locations.append(row);
+        continue;
       }
-      row.append(name, details);
+
+      found++;
+      const point = [position.lat, position.lng];
+      points.push(point);
+      const safety = kind === "facility" && canAssessEquipment ? facilityExpirySafety(item, records) : null;
+      L.circleMarker(point, {
+        radius: 8,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: kind === "hydrant" ? "#1674b9" : safety?.color || safetyStatuses.unknown.color,
+        fillOpacity: 1
+      }).bindPopup(kind === "facility"
+        ? facilityInfo(item, records, recordAttachments, canAssessEquipment, onRecordPhoto)
+        : hydrantInfo(item)).addTo(map);
+      details.textContent = `${item.address} · Đã hiển thị trên bản đồ; cần xác minh thực địa`;
+      row.append(details);
       locations.append(row);
     }
-    if (points.length === 1) map.setView(points[0], 16);
-    else if (points.length > 1) map.fitBounds(points);
+    if (found === 1) map.setView(points[0], 16);
+    else if (found > 1) map.fitBounds(points);
+
     status.textContent = tileFailed
       ? "Không tải được nền bản đồ; kiểm tra mạng, khóa Geoapify và hạn mức."
-      : `Tìm thấy ${found}/${entries.length} vị trí; ${unresolved} địa chỉ cần kiểm tra. Màu cơ sở: ${counts.safe} an toàn theo dữ liệu, ${counts.warning} thiết bị sắp hết hạn trong 30 ngày, ${counts.unsafe} có thiết bị quá hạn hoặc đã đánh giá mất an toàn${canAssessEquipment ? "" : `, ${counts.unknown} chưa đủ dữ liệu do quyền truy cập`}. Không dùng tọa độ chưa xác minh để điều động.`;
+      : `OpenStreetMap · Tìm thấy ${found}/${entries.length} vị trí; ${unresolved} địa chỉ cần kiểm tra. Cơ sở: ${counts.safe} an toàn theo dữ liệu, ${counts.warning} cảnh báo, ${counts.unsafe} mất an toàn${canAssessEquipment ? "" : `, ${counts.unknown} chưa đủ quyền/dữ liệu`}. Tọa độ cần xác minh thực địa; không dùng để điều động.`;
   } catch (error) {
     console.error("Không thể cập nhật bản đồ:", error);
-    if (status.isConnected) status.textContent = `Không thể cập nhật bản đồ: ${error.message}. Cơ sở vẫn được lưu; hãy thử lại sau.`;
+    if (status.isConnected) status.textContent = `Không thể tải bản đồ: ${error.message}`;
   }
 }

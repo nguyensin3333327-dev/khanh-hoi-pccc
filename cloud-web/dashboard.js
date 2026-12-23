@@ -24,6 +24,8 @@ export function dashboardNavigation(role) {
     { id: "points", label: "Điểm chữa cháy", icon: "points" },
     { id: "equipment", label: "Thiết bị công cộng", icon: "equipment" },
     { id: "team", label: "Tổ liên gia PCCC", icon: "team" },
+    { id: "fire_teams", label: "Tổ chữa cháy công cộng", icon: "team" },
+    { id: "fire_team_equipment", label: "Thiết bị tổ chữa cháy", icon: "equipment" },
     { id: "officers", label: "Cảnh sát khu vực", icon: "officers" },
     { id: "approvals", label: "Quản lý tài khoản", icon: "approvals" }
   );

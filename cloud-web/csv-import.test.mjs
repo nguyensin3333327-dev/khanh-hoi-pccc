@@ -20,16 +20,20 @@ test("rejects incomplete or duplicate facilities without partially accepting the
 
 test("imports records with optional details and expiry", () => {
   assert.deepEqual(parseRecordCsv("Tên / nội dung,Chi tiết,Ngày hết hạn\nBình chữa cháy,,", "facility-1", "device"), [
-    { facility_id: "facility-1", kind: "device", name: "Bình chữa cháy", details: "", expires_on: null, quantity: null }
+    { facility_id: "facility-1", kind: "device", name: "Bình chữa cháy", details: "", expires_on: null, device_type: "", quantity: null }
   ]);
 });
 
 test("imports device quantities and computes document expiry from validity", () => {
-  const devices = parseRecordCsv("Tên,Số lượng\nBình,4", "f", "device");
+  const devices = parseRecordCsv("Tên,Loại thiết bị,Số lượng\nBình,Bình chữa cháy bột,4", "f", "device");
   assert.equal(devices[0].quantity, 4);
+  assert.equal(devices[0].device_type, "Bình chữa cháy bột");
   const documents = parseRecordCsv("Tên,Ngày lập,Thời hạn (tháng)\nHồ sơ,2024-01-31,1", "f", "document");
   assert.equal(documents[0].expires_on, "2024-02-29");
+  assert.equal(documents[0].has_expiry, true);
   assert.throws(() => parseRecordCsv("Tên,Ngày lập,Thời hạn (tháng),Ngày hết hạn\nHồ sơ,2024-01-31,1,2024-03-01", "f", "document"), /không khớp/);
+  assert.equal(parseRecordCsv("Tên,Có thời hạn,Ngày lập\nHồ sơ,Không,2024-01-31", "f", "document")[0].has_expiry, false);
+  assert.throws(() => parseRecordCsv("Tên,Có thời hạn\nHồ sơ,Có", "f", "document"), /cần ngày hết hạn/);
 });
 
 test("rejects invalid expiry dates and oversized imports", () => {

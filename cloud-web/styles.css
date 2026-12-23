@@ -14,6 +14,10 @@ body.has-dashboard main { max-width: 1680px; margin: 14px auto; padding: 0 18px 
 .menu { display: flex; flex-wrap: wrap; gap: 12px; }
 .menu a { color: #14573a; font-weight: 600; font-size: 13px; }
 .facility-map { height: 420px; width: 100%; background: #eef2ef; }
+.map-info-window { max-width: 340px; max-height: 340px; overflow-y: auto; color: #233a32; font: 13px/1.45 "Segoe UI", Arial, sans-serif; }
+.map-info-window h3 { margin: 10px 0 4px; color: #14573a; }
+.map-info-window p { margin: 4px 0; color: #42584a; }
+.map-info-window button { margin: 3px 4px 3px 0; padding: 6px 9px; font-size: 11px; }
 #map-status { margin-top: 12px; font-size: 13px; }
 h1 { margin: 0 0 10px; font-size: 22px; color: #14573a; }
 h2 { font-size: 17px; margin: 0 0 10px; color: #14573a; }
@@ -68,6 +72,9 @@ details form { margin-top: 15px; }
 .action-details summary { font-size: 14px; }
 .action-details form + form { margin-top: 20px; padding-top: 16px; border-top: 1px solid #dfebe2; }
 .item-list { display: grid; gap: 10px; margin-top: 20px; }
+.facility-search { max-width: 720px; margin-top: 14px; }
+.team-group { padding: 14px; border: 1px solid #e0eae3; border-radius: 12px; background: #f8fbf9; }
+.team-group > h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #14573a; }
 .item-details { margin: 0; padding: 15px; border: 1px solid #e0eae3; border-radius: 10px; }
 .item-details[open] { border-color: #adcfb7; background: #fcfefc; }
 .item-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; }
